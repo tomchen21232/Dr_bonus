@@ -497,6 +497,20 @@ if(window.tailwind) tailwind.config = { theme: { extend: {
       }
       sessIdx[key] = sessions.length; sessions.push(row);
     });
+    function nearestScheduled(doctor, store, date, time) {
+      var defs = (cfg.sessionSlots && ((cfg.sessionSlots.byStore || {})[store] || cfg.sessionSlots.default)) || [];
+      var st = function (x) { for (var i = 0; i < defs.length; i++) if (defs[i].id === x.slot) return toMin(defs[i].start); return 0; };
+      var c = sessions.filter(function (x) { return x.scheduled && x.doctor === doctor && x.store === store && x.date === date; });
+      if (!c.length) { // v0.6.2：當天在這家店完全沒排班 → 歸到這家店前一個有排班的診（沒有就下一個），財務 10 月做法
+        var all = sessions.filter(function (x) { return x.scheduled && x.doctor === doctor && x.store === store; });
+        all.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : st(a) - st(b); });
+        var before = all.filter(function (x) { return x.date < date; }), after = all.filter(function (x) { return x.date > date; });
+        return before.length ? before[before.length - 1] : (after[0] || null);
+      }
+      c.sort(function (a, b) { return st(a) - st(b); });
+      var t = toMin(time || '00:00'), pre = c.filter(function (x) { return st(x) <= t; });
+      return pre.length ? pre[pre.length - 1] : c[0];
+    }
     function sessionFor(doctor, store, date, slot) {
       var key = [doctor, store, date, slot].join('|');
       if (sessIdx[key] === undefined) {
@@ -566,10 +580,15 @@ if(window.tailwind) tailwind.config = { theme: { extend: {
 
       // 歸節
       if (line.takeHigh) {
-        var sl = o.manualSlot ? normSlot(o.manualSlot) : slotOf(cfg, o.store, o.time);
+        var sl = o.manualSlot ? normSlot(o.manualSlot) : slotOf(cfg, o.store, o.time); var sDate = o.date;
         if (!sl) { line.status = 'excluded'; line.reason = '早於第一診或無時間，待人工指定診次'; ex('warn', '無法歸節', ref + ' ' + (o.time || '無時間'), ref); return; }
-        line.slot = sl;
-        var s = sessionFor(o.doctor, o.store, o.date, sl);
+        // v0.6.2：時間落在沒排班的診次（超時、補扣），且醫師當天在同店有排班 → 歸到最近一診（財務做法：前一診優先，沒有就下一診）
+        if (!o.manualSlot && cfg.nearestSession !== false && sessIdx[[o.doctor, o.store, o.date, sl].join('|')] === undefined) {
+          var nb = nearestScheduled(o.doctor, o.store, o.date, o.time);
+          if (nb) { ex('info', '歸到最近一診', ref + ' ' + (o.time || '') + ' 落在 ' + sl + '（當天沒排班），改歸 ' + (nb.date !== o.date ? nb.date + ' ' : '') + nb.slot, ref); sl = nb.slot; sDate = nb.date; }
+        }
+        line.slot = sl; if (sDate !== o.date) line.slotDate = sDate;
+        var s = sessionFor(o.doctor, o.store, sDate, sl);
         s.perf += line.commission; s.lines.push(ref);
       } else {
         line.slot = slotOf(cfg, o.store, o.time) || '';
@@ -640,7 +659,7 @@ if(window.tailwind) tailwind.config = { theme: { extend: {
     /* 6. 美療／保養品推薦 */
     var referrals = (input.referrals || []).map(function (raw) {
       var r = { doctor: raw.doctor, store: raw.store, date: normDate(raw.date), cat: raw.cat, item: raw.item || '', price: num(raw.price) };
-      var v = pickVersion(cfg.referralRates, r.date, function (x) { return x.cat === r.cat; });
+      var v = raw.rate != null ? { rate: num(raw.rate) } : pickVersion(cfg.referralRates, r.date, function (x) { return x.cat === r.cat; });
       if (!v) { r.rate = null; r.commission = 0; r.status = 'excluded'; ex('error', '推薦無比例', r.doctor + '／' + r.cat + '／' + r.date); return r; }
       r.rate = v.rate; r.commission = round0(r.price * v.rate); r.status = 'included';
       return r;
@@ -738,9 +757,11 @@ let PERIOD = DEMO_PERIOD;
    hqRights：總部對加盟店的管理權（無／查看／查看＋協助設定）；rules：計算規則來源（inherit 沿用總部、own 自有）。 */
 const TENANTS = [
   {id:'T01',name:'星醫美學',type:'直營',hq:'',hqRights:'—',rules:'own',fixed:true,note:'總部；計算規則的標準版本'},
-  {id:'T02',name:'曜光美學（模擬加盟）',type:'加盟',hq:'T01',hqRights:'查看＋協助設定',rules:'inherit',note:'模擬資料：沿用總部規則，資料各自獨立'},
-  {id:'T03',name:'晨曦診所（模擬）',type:'其他診所',hq:'',hqRights:'無',rules:'own',note:'模擬資料：獨立客戶，自有規則，總部看不到資料'},
+  {id:'T02',name:'A公司',type:'加盟',hq:'T01',hqRights:'查看＋協助設定',rules:'inherit',note:'模擬資料：沿用總部規則，資料各自獨立'},
+  {id:'T03',name:'B公司',type:'其他診所',hq:'',hqRights:'無',rules:'own',note:'模擬資料：獨立客戶，自有規則，總部看不到資料'},
 ];
+// 門店預設別名：大家習慣的另一種寫法（例：林口星和診所＝星和林口診所），匯入時自動對回正式名稱
+const ORG_ALIAS_DEFAULT = {'星和林口診所':['林口星和診所'],'星和板橋診所':['板橋星和診所'],'星和中壢診所':['中壢星和診所'],'星和士林診所':['士林星和診所']};
 // 組織樹：公司 > 處 > 區 > 店。fixed＝直營組織固定寫入，匯入與還原都不會清掉
 const ORG_UNITS = [
   {id:'U0',tenant:'T01',parent:'',name:'星和聯合診所',kind:'公司',fixed:true},
@@ -749,13 +770,14 @@ const ORG_UNITS = [
   {id:'U12',tenant:'T01',parent:'U1',name:'銷售二區',kind:'區',fixed:true},
   {id:'U13',tenant:'T01',parent:'U1',name:'銷售三區',kind:'區',fixed:true},
   ...[['U11',['星和林口診所','星和士林診所','星采大安診所','星和台北診所','星和仁愛診所','星和板橋診所']],['U12',['星和自強診所','星和中壢診所','星和桃園診所','星和新竹診所']],['U13',['星和高雄診所','星和台南診所','星和台中診所','站前星和診所']]]
-    .flatMap(([par,names])=>names.map((n,i)=>({id:par+'-'+(i+1),tenant:'T01',parent:par,name:n,kind:'店',fixed:true}))),
-  {id:'U20',tenant:'T02',parent:'',name:'曜光美學（模擬加盟）',kind:'公司'},
+    .flatMap(([par,names])=>names.map((n,i)=>({id:par+'-'+(i+1),tenant:'T01',parent:par,name:n,kind:'店',fixed:true,alias:ORG_ALIAS_DEFAULT[n]?[...ORG_ALIAS_DEFAULT[n]]:[]}))),
+  {id:'U20',tenant:'T02',parent:'',name:'A公司',kind:'公司'},
   {id:'U21',tenant:'T02',parent:'U20',name:'營運部',kind:'處'},
-  {id:'U21-1',tenant:'T02',parent:'U21',name:'曜光信義店',kind:'店'},
-  {id:'U21-2',tenant:'T02',parent:'U21',name:'曜光新莊店',kind:'店'},
-  {id:'U30',tenant:'T03',parent:'',name:'晨曦診所（模擬）',kind:'公司'},
-  {id:'U30-1',tenant:'T03',parent:'U30',name:'晨曦診所',kind:'店'},
+  {id:'U21-1',tenant:'T02',parent:'U21',name:'A-01診所',kind:'店'},
+  {id:'U21-2',tenant:'T02',parent:'U21',name:'A-02診所',kind:'店'},
+  {id:'U30',tenant:'T03',parent:'',name:'B公司',kind:'公司'},
+  {id:'U30-1',tenant:'T03',parent:'U30',name:'B-01診所',kind:'店'},
+  {id:'U30-2',tenant:'T03',parent:'U30',name:'B-02診所',kind:'店'},
 ];
 const ORG_KINDS = ['公司','處','區','店'];
 const orgStores = t => ORG_UNITS.filter(u=>u.tenant===t&&u.kind==='店').map(u=>u.name);
@@ -788,11 +810,18 @@ let COSTS = [ {item:'IT006',l1:'音波',grp:'A',seq:'',scheme:'old',type:'pct',v
 // v0.4.9：成本表依「制度（新制／舊制／通用）× 生效日」取值。scheme ''＝新舊制通用；from ''＝未填，視為一直有效
 const SCHEME_TXT={new:'新制',old:'舊制','':'通用'};
 const schemeOf=s=>{ s=String(s||'').trim(); return /新/.test(s)?'new':/舊/.test(s)?'old':''; };
-function costFor(item, scheme, date){
-  const c=COSTS.filter(x=>x.item===item&&(!x.scheme||x.scheme===scheme)&&(x.from||'')<=date&&x.from!=='—');
-  c.sort((a,b)=>String(b.from||'').localeCompare(String(a.from||''))||(b.scheme?1:0)-(a.scheme?1:0));
-  return c[0]||null; }
-function costState(c, date){ if((c.from||'')>date) return '未生效'; const cur=costFor(c.item, c.scheme||'new', date); const cur2=c.scheme?cur:costFor(c.item,'old',date); return (cur===c||cur2===c)?'生效中':'已被取代'; }
+// v0.6.2：成本比對順序＝品項名稱完全相同 → 成本表的「別名」 → 整類（例：微整形一律 20%）
+const CAT_COST_PREFIX='（整類）';
+const isCatCost = c => String(c.item||'').startsWith(CAT_COST_PREFIX);
+function costPick(arr, scheme, date){ const c=arr.filter(x=>(!x.scheme||x.scheme===scheme)&&(x.from||'')<=date&&x.from!=='—');
+  c.sort((a,b)=>String(b.from||'').localeCompare(String(a.from||''))||(b.scheme?1:0)-(a.scheme?1:0)); return c[0]||null; }
+// 去掉品名前面的活動標籤，例：【17專案】Q+音波1條 → Q+音波1條（只在找不到完全相同的名稱時才用）
+const baseName = s => String(s||'').replace(/^(\s*【[^】]*】\s*)+/,'').trim();
+function costRowsFor(item){ const ex=COSTS.filter(x=>x.item===item); if(ex.length) return ex;
+  const nm=itemByCode[item]?.name||item, bn=baseName(nm); const al=COSTS.filter(x=>!isCatCost(x)&&(x.item===bn||(x.alias||[]).some(a=>a===nm||a===item||a===bn))); if(al.length) return al;
+  const cat=itemByCode[item]?.l1; return cat? COSTS.filter(x=>isCatCost(x)&&x.cat===cat) : []; }
+function costFor(item, scheme, date){ return costPick(costRowsFor(item), scheme, date); }
+function costState(c, date){ if((c.from||'')>date) return '未生效'; const same=COSTS.filter(x=>x.item===c.item); const cur=costPick(same, c.scheme||'new', date); const cur2=c.scheme?cur:costPick(same,'old',date); return (cur===c||cur2===c)?'生效中':'已被取代'; }
 const COST_L1_ORDER=['電波','音波','臉雕','鼻雕'];
 function costSort(a,b){ const o=x=>{const i=COST_L1_ORDER.indexOf(x.l1||''); return i<0?99:i;}; return o(a)-o(b)||String(a.l1||'').localeCompare(String(b.l1||''))||String(a.grp||'').localeCompare(String(b.grp||''))||(+a.seq||0)-(+b.seq||0); }
 // 0 元對照表
@@ -805,10 +834,11 @@ const zAlts = s => String(s||'').split(/[、|｜]/).map(x=>x.trim()).filter(Bool
 function zeroMapMatch(line){
   const rem=line.remark||'', frs=String(line.free||'').split(/[、,，|｜;；]/).map(x=>x.trim()).filter(Boolean);
   const day=String(line.at||'').slice(0,10)||'9999-12-31';
-  const hits=ZERO_MAP.map((z,i)=>({z,i,n:(z.item?1:0)+(z.remark?1:0)+(z.free?1:0)})).filter(({z,n})=>n>0&&(!z.from||z.from<=day)&&(!z.item||zAlts(z.item).includes(line.item))&&(!z.remark||zAlts(z.remark).some(k=>rem.includes(k)))&&(!z.free||zAlts(z.free).some(k=>frs.includes(k))));
+  const camp=line.campaign||'';
+  const hits=ZERO_MAP.map((z,i)=>({z,i,n:(z.item?1:0)+(z.remark?1:0)+(z.free?1:0)+(z.camp?1:0)})).filter(({z,n})=>n>0&&(!z.from||z.from<=day)&&(!z.item||zAlts(z.item).includes(line.item))&&(!z.remark||zAlts(z.remark).some(k=>rem.includes(k)))&&(!z.camp||zAlts(z.camp).some(k=>camp.includes(k)))&&(!z.free||zAlts(z.free).some(k=>frs.includes(k))));
   hits.sort((a,b)=>b.n-a.n||String(b.z.from||'').localeCompare(String(a.z.from||''))||a.i-b.i); return hits[0]?.z||null;
 }
-function zeroCond(z){ const or=a=>zAlts(a).join('」或「'); return [z.item?`品項 ${zAlts(z.item).map(c=>itemByCode[c]?.name||c).join(' 或 ')}`:'',z.remark?`備註含「${or(z.remark)}」`:'',z.free?`免單原因「${or(z.free)}」`:''].filter(Boolean).join('＋'); }
+function zeroCond(z){ const or=a=>zAlts(a).join('」或「'); return [z.item?`品項 ${zAlts(z.item).map(c=>itemByCode[c]?.name||c).join(' 或 ')}`:'',z.remark?`備註含「${or(z.remark)}」`:'',z.camp?`營銷名稱含「${or(z.camp)}」`:'',z.free?`免單原因「${or(z.free)}」`:''].filter(Boolean).join('＋'); }
 // 關鍵字維護（Q9 決議：要有維護頁；命中不帶金額者不帶對照表金額）
 let KEYWORDS = [
   {id:'K1',word:'0元單',type:'noamt'},{id:'K2',word:'見證',type:'noamt'},{id:'K7',word:'見證代言',type:'noamt'},{id:'K8',word:'使用公關額度',type:'noamt'},
@@ -833,6 +863,8 @@ let CFG = {
   graceMin:15, unitMin:30,
   inSessionDeduct:'remark',   // 診中整外扣時：remark＝依班表備註「扣0.5H」；auto＝自動扣 1 單位
   tieWinner:'操作費',
+  refCatMap:{'美白點滴':'各式點滴-推','藥品':'瘦瘦筆-推'}, bonusInBase:false, // v0.6.2 增值金不算進計算基準（財務做法：基準＝已執行金額＝現款＋儲值金）
+  nomaxCats:['電音波','4D'], // v0.6.2 整外分類（另：分類名以「-推」結尾一律整外）
   defaultDeclaredFee:3000,    // ★Q13 舊制申報節金／節（僅供參考拆分）
   showDeclaredSplit:true,     // ★Q13
   tierOn:false,               // ★Q12 A/B/C 合約別矩陣（關＝全部分類計入）
@@ -934,8 +966,8 @@ const ROLES = {
   R7:{name:'高階主管',user:'營運長'},
   R1:{name:'系統管理員',user:'系統管理員'},
   R8:{name:'資訊主管（權限核可）',user:'資訊主管 吳*廷'},
-  R10:{name:'加盟店管理者（模擬）',user:'曜光美學 管理者',tenant:'T02'},
-  R11:{name:'其他診所管理者（模擬）',user:'晨曦診所 管理者',tenant:'T03'},
+  R10:{name:'加盟店管理者（模擬）',user:'A公司 管理者',tenant:'T02'},
+  R11:{name:'其他診所管理者（模擬）',user:'B公司 管理者',tenant:'T03'},
 };
 // hq：可看總部管轄的加盟店（依各加盟店的「總部管理權」）
 ['R1','R2','R3','R4','R7','R8'].forEach(r=>ROLES[r].hq=true);
@@ -955,8 +987,8 @@ const ACCOUNTS = [
   {id:'U007',login:'dr.d04',name:'黃*翰',dept:'醫師',roles:['R6'],scope:'本人：D04',status:'停用',expire:'2026-10-31',lastLogin:'2026-10-30 18:00',mfa:true},
   {id:'U008',login:'coo',name:'營運長',dept:'營運',roles:['R7'],scope:'全部',status:'啟用',expire:'',lastLogin:'2026-08-20 09:00',mfa:true},
   {id:'U009',login:'sys.admin',name:'系統管理員',dept:'數位發展處',roles:['R1'],scope:'全部',status:'啟用',expire:'',lastLogin:'2026-12-09 07:50',mfa:true},
-  {id:'U012',tenant:'T02',login:'yg.admin',name:'曜*管理者',dept:'曜光美學（模擬加盟）',roles:['R10'],scope:'全部',status:'啟用',expire:'',lastLogin:'2026-12-10 09:00',mfa:true},
-  {id:'U013',tenant:'T03',login:'cx.admin',name:'晨*管理者',dept:'晨曦診所（模擬）',roles:['R11'],scope:'全部',status:'啟用',expire:'',lastLogin:'2026-12-10 10:00',mfa:true},
+  {id:'U012',tenant:'T02',login:'a.admin',name:'A*管理者',dept:'A公司',roles:['R10'],scope:'全部',status:'啟用',expire:'',lastLogin:'2026-12-10 09:00',mfa:true},
+  {id:'U013',tenant:'T03',login:'b.admin',name:'B*管理者',dept:'B公司',roles:['R11'],scope:'全部',status:'啟用',expire:'',lastLogin:'2026-12-10 10:00',mfa:true},
   {id:'U010',login:'it.wu',name:'吳*廷',dept:'數位發展處',roles:['R8'],scope:'全部',status:'啟用',expire:'',lastLogin:'2026-12-08 11:20',mfa:true},
 ];
 const PERM_VERSIONS = [{v:'v1',from:'2026-12-01',by:'系統管理員',approver:'資訊主管 吳*廷',note:'初版：依 PRD 角色權限表'}];
@@ -1073,7 +1105,11 @@ function renderRevealBadge(){
    RD：正式版由後端計算服務執行同一套規則，前端只顯示結果。
    ============================================================================= */
 const catKey = (lv,key) => lv==='大類' ? key : `${lv}:${key}`;
-function giftFor(item, date){ let best=null; GIFT_TABLE.forEach(g=>{ if(g.item===item && (g.from||'2000-01-01')<=date && (!best||(g.from||'')>=(best.from||''))) best=g; }); return best; }
+function giftFor(item, date, line){ const nm=itemByCode[item]?.name||item, bn=baseName(nm), cp=String(line?.campaign||'').trim(), cb=baseName(cp);
+  const pick=f=>{ let best=null; GIFT_TABLE.forEach(g=>{ if(f(g) && (g.from||'2000-01-01')<=date && (!best||(g.from||'')>=(best.from||''))) best=g; }); return best; };
+  return pick(g=>g.item===item) || pick(g=>(g.alias||[]).some(a=>a===nm||a===item)) || (bn!==nm? pick(g=>g.item===bn||(g.alias||[]).includes(bn)) : null)
+    || (cp? pick(g=>g.item===cp||(g.alias||[]).includes(cp)) || (cb!==cp? pick(g=>g.item===cb||(g.alias||[]).includes(cb)) : null) : null); } // v0.6.2：品名對不到時，再用營銷名稱找（財務計價表常寫營銷名稱）
+const giftAmt = (g, line) => Math.round(g.price*Math.abs(Number(line.qty)||1)); // v0.6.2：計算價格＝每 1 個執行數量的價格（財務做法：PICO 2 堂＝2200×2）
 const engine = {
   contractOn(doc, date){ let t=doc.contracts[0].type; doc.contracts.forEach(c=>{ if(date>=c.from) t=c.type; }); return t; },
   // 抽成命中：品項 > 廠牌 > 小類 > 大類（大類＝財務品項分類），同一層依執行日取生效版本；全無 → null
@@ -1087,6 +1123,9 @@ const engine = {
   },
   refRate(doc){ const r=doc.rates.find(x=>x.level==='推薦'); return r?r.pct:''; }, // v0.3 舊欄位，v0.4 起推薦改依分類比例（見計算參數）
   refCat(item){ return item.refCat || (item.l1==='療程'?'療程':'實體商品'); },
+  // v0.6.2：推薦比例先看醫師抽成設定裡的「○○-推」分類（財務做法，各醫師不同），找不到才用計算參數的通用推薦比例
+  docRefRate(doc,item,date){ const l1=item.l1||''; const cands=[l1, l1+'-推', (CFG.refCatMap||{})[l1]].filter(k=>k&&/-推$/.test(k));
+    let best=null; (doc.rates||[]).forEach(r=>{ if(r.level==='大類'&&cands.includes(r.key)&&(r.from||'2000-01-01')<=date&&(!best||(r.from||'')>=(best.from||''))) best=r; }); return best; },
   // 0 元分流：不帶金額關鍵字／免單原因 → 計價表特例 → 計價表標準價 → 人工判定
   zeroRoute(line){
     const text=(line.remark||'')+' '+(line.free||'');
@@ -1096,13 +1135,13 @@ const engine = {
     if(fr&&fr.route==='none') return {route:'none',why:`免單原因「${fr.reason}」→ 不給`};
     if(fr&&fr.route==='exclude') return {route:'exclude',why:`免單原因「${fr.reason}」→ 排除`};
     const mm=zeroMapMatch(line);
-    if(mm&&(mm.remark||mm.free)) return {route:'map',amount:mm.amount,why:`命中計價表特例（${zeroCond(mm)}）${fmt(mm.amount)}（${mm.note}）`};
+    if(mm&&(mm.remark||mm.free||mm.camp)) return {route:'map',amount:mm.amount,why:`命中計價表特例（${zeroCond(mm)}）${fmt(mm.amount)}（${mm.note}）`};
     if((fr&&fr.route==='map') || (!line.remark && !line.free)){
       if(mm) return {route:'map',amount:mm.amount,why:`命中計價表特例（${zeroCond(mm)}）${fmt(mm.amount)}（${mm.note}）`};
-      const g=giftFor(line.item, line.at.slice(0,10));
+      const g=giftFor(line.item, line.at.slice(0,10), line);
       if(!g) return {route:'nomap',why:'贈送與 0 元計價表找不到這個品項的標準價'};
       if(g.cat==='不計') return {route:'none',why:'計價表標準價分類「不計」→ 0'};
-      return {route:'map',amount:g.price,why:`帶計價表標準價 ${fmt(g.price)}（${g.from==='2000-01-01'?'一直有效':g.from+' 起'}）`};
+      const amt=giftAmt(g,line); return {route:'map',amount:amt,why:`帶計價表標準價 ${Math.abs(Number(line.qty)||1)!==1?fmt(g.price)+' × '+Math.abs(Number(line.qty)||1)+'（執行數量）＝ '+fmt(amt):fmt(amt)}（${g.from==='2000-01-01'?'一直有效':g.from+' 起'}）`};
     }
     const sug=KEYWORDS.find(k=>k.type==='suggest'&&text.includes(k.word));
     return {route:'manual',suggest:sug?sug.suggest:'給',why:sug?`備註命中建議關鍵字「${sug.word}」，建議不給`:'有其他備註，需人工判定'};
@@ -1135,7 +1174,7 @@ const engine = {
       const item=itemByCode[l.item]; const doc=docById(l.doctor);
       const corr=state.corrections[l.id];
       const effAt = corr&&corr.action==='校正' ? corr.to : l.at;
-      const r={...l, itemName:item?item.name:(l.itemName||l.item), status:'計入', reasons:[], base:l.cash+l.stored+l.bonus, calc:0, cost:0, rate:null, op:0, session:null, steps:[], effAt};
+      const r={...l, itemName:item?item.name:(l.itemName||l.item), status:'計入', reasons:[], base:l.cash+l.stored+(CFG.bonusInBase?l.bonus:0), calc:0, cost:0, rate:null, op:0, session:null, steps:[], effAt};
       const date=l.at.slice(0,10);
       // 白名單（PRD BR-07）
       if(!item){ r.status='未納入'; r.reasons.push('品項不在主檔'); }
@@ -1146,7 +1185,7 @@ const engine = {
       if(r.status!=='計入'){ out.lines.push(r); return; }
       if(item.maxType==='ref'){ r.status='略過'; r.reasons.push('僅推薦品項，不計操作費'); out.lines.push(r); return; }
       if(corr&&corr.action==='排除'){ r.status='排除'; r.reasons.push('人工排除：'+corr.reason); out.lines.push(r); return; }
-      r.steps.push(['計算基準（現款＋儲值金＋增值金）', r.base]);
+      r.steps.push([CFG.bonusInBase?'計算基準（現款＋儲值金＋增值金）':'計算基準（現款＋儲值金，增值金不算）', r.base]);
       let calc=r.base;
       if(r.base===0){
         const z=engine.zeroRoute(l); r.zero=z; const dec=state.zeroDecisions[l.id];
@@ -1155,14 +1194,14 @@ const engine = {
         else if(z.route==='exclude'){ r.status='排除'; r.reasons.push(z.why); out.lines.push(r); return; }
         else if(z.route==='nomap'){ r.status='異常'; r.reasons.push(z.why); out.lines.push(r); return; }
         else if(z.route==='manual'){ if(!dec){ r.status='待判定'; r.reasons.push(z.why); out.lines.push(r); return; }
-          calc = dec==='給' ? (zeroMapMatch(l)?.amount || giftFor(l.item,date)?.price || 0) : 0; r.steps.push(['人工判定：'+dec, calc]); }
+          calc = dec==='給' ? (zeroMapMatch(l)?.amount || (giftFor(l.item,date,l)? giftAmt(giftFor(l.item,date,l),l) : 0)) : 0; r.steps.push(['人工判定：'+dec, calc]); }
         r.steps.push(['0 元處理：'+z.why, calc]);
       }
       r.calc=calc;
       r.bucket = item.maxType==='nomax' ? '不取其高（整外）' : '取其高';
       if(calc===0){ r.steps.push(['計算金額 0，操作費 0', 0]); zeroLines.push(r); out.lines.push(r); return; }
       // 成本：以匯入成本為準（Q7）；示範資料沒有匯入成本時，由成本表推算
-      const cDate=effAt.slice(0,10), scheme=engine.contractOn(doc,cDate), hasCost=COSTS.some(x=>x.item===l.item);
+      const cDate=effAt.slice(0,10), scheme=engine.contractOn(doc,cDate), hasCost=costRowsFor(l.item).length>0;
       const c=costFor(l.item, scheme, cDate);
       const expCost = c ? (c.type==='pct' ? Math.round(calc*c.value/100) : Math.min(calc, c.value*Math.abs(l.qty))*Math.sign(calc||1)) : null;
       const cTxt = c ? `${SCHEME_TXT[c.scheme||'']} ${c.type==='pct'?c.value+'%':'單位 '+c.value+' × '+l.qty}，${c.from?c.from+' 生效':'未填生效日'}` : '';
@@ -1183,7 +1222,8 @@ const engine = {
       opMeta.push(r); out.lines.push(r);
     });
     const refs=REF_ORDERS.map(o=>{ const it=itemByCode[o.item]; const doc=docById(o.referrer); if(!it||!it.referral||!doc) return null;
-      return {o, row:{doctor:o.referrer, store:o.store, date:o.at, cat:engine.refCat(it), item:o.item, price:o.amount}}; }).filter(Boolean);
+      const dr=engine.docRefRate(doc,it,String(o.at||'').slice(0,10));
+      return {o, row:{doctor:o.referrer, store:o.store, date:o.at, cat:dr?dr.key:engine.refCat(it), item:o.item, price:o.amount, rate:dr?dr.pct/100:null}}; }).filter(Boolean);
     const res=DRB_ENGINE.compute({roster, ops, referrals:refs.map(x=>x.row), period:PERIOD}, cfg);
     out.engine=res; out.statements=res.statements; out.monthly=res.monthly; out.exceptions=res.exceptions.slice().concat(costExc);
     // 每節：引擎結果 → 畫面欄位
@@ -1214,8 +1254,8 @@ const engine = {
       if(el.status==='included'){
         r.op=el.commission;
         r.steps.push([`× 抽成 ${r.rate.pct}%（命中：${r.rate.level}「${r.rate.level==='品項'?r.itemName:r.rate.key}」${r.rate.from?'，'+r.rate.from+' 起版本':''}）`, r.op]);
-        const sess=byKey[[el.doctor,el.store,el.date,el.slot].join('|')];
-        if(el.takeHigh){ if(sess){ sess.lineIds.push(r.id); r.session=sess.id; r.bucket=sess.noSchedule?'無排班（照給操作費）':'取其高'; } r.steps.push([`歸屬 ${el.date} ${el.slot}，與節金取其高`, r.op]); }
+        const sess=byKey[[el.doctor,el.store,el.slotDate||el.date,el.slot].join('|')];
+        if(el.takeHigh){ if(sess){ sess.lineIds.push(r.id); r.session=sess.id; r.bucket=sess.noSchedule?'無排班（照給操作費）':'取其高'; } r.steps.push([el.slotDate?`當天在這家店沒排班，歸到 ${el.slotDate} ${el.slot}，與節金取其高`:`歸屬 ${el.date} ${el.slot}，與節金取其高`, r.op]); }
         else { const k=el.doctor+'|'+el.date; out.nomax[k]=(out.nomax[k]||0)+r.op; if(sess) r.session=sess.id; r.steps.push(['整外／推：按日加總，加在當日第一節（不取其高）', r.op]); if(flagged[el.ref]){ r.flagInclinic=true; } }
       } else {
         r.op=0;
@@ -1276,7 +1316,7 @@ const PAGES = [
   {key:'audit',name:'稽核歷程',icon:'scroll-text',group:'系統管理'},
 ];
 const HELP = {
-  tenants:{purpose:'設定公司（租戶）與組織架構。每家公司的醫師、班表、訂單、獎金彼此隔離；加盟店可以沿用總部的計算規則，也可以用自己的。直營組織已預先寫入，可以修改。',steps:['上方「租戶」下拉切換要看哪一家（只會出現你有權限的）','新加盟店或其他診所：系統管理員在本頁按「新增租戶」','切到該租戶後，在「組織架構」加處、區、門店','匯入資料的店名要和門店名稱一致；對不上的會列在「未對應的店名」'],rules:['直營組織（醫美銷售處、銷售一～三區、14 家診所）是預設值，可以改名、搬移、刪除；匯入與還原不會清掉','總部管理權「查看」只能看與下載；「查看＋協助設定」可以協助維護；「無」總部看不到','沿用總部規則的租戶不能匯入成本表和計價表，由總部維護','其他診所一律是獨立租戶，總部看不到資料'],ex:['曜光美學（模擬加盟）：沿用總部規則，總部可協助設定','晨曦診所（模擬）：自有規則，只有自己的管理者看得到']},
+  tenants:{purpose:'設定公司（租戶）與組織架構。每家公司的醫師、班表、訂單、獎金彼此隔離；加盟店可以沿用總部的計算規則，也可以用自己的。直營組織已預先寫入，可以修改。',steps:['上方「租戶」下拉切換要看哪一家（只會出現你有權限的）','新加盟店或其他診所：系統管理員在本頁按「新增租戶」','切到該租戶後，在「組織架構」加處、區、門店','匯入資料的店名要和門店名稱一致；對不上的會列在「未對應的店名」'],rules:['直營組織（醫美銷售處、銷售一～三區、14 家診所）是預設值，可以改名、搬移、刪除；匯入與還原不會清掉','總部管理權「查看」只能看與下載；「查看＋協助設定」可以協助維護；「無」總部看不到','沿用總部規則的租戶不能匯入成本表和計價表，由總部維護','其他診所一律是獨立租戶，總部看不到資料'],ex:['A公司（加盟）：沿用總部規則，總部可協助設定','B公司（其他診所）：自有規則，只有自己的管理者看得到']},
   params:{purpose:'計算規則的參數：節次進位、遲到早退扣時、診中整外扣時、診次時間、A/B/C 合約別矩陣、舊制申報拆分、代扣門檻與比例、推薦比例。標 ★ 的是待財務／醫美銷售處確認的暫定值。',steps:['調整欄位，系統即時重算','到「醫師獎金明細」看影響','正式版：異動送簽，核可後依生效日套用'],rules:['★ 項目回覆前維持暫定值','每次異動寫入稽核歷程'],ex:['節次進位改「不進位」：2.5 小時從 4,980 變 5,000']},
   dashboard:{purpose:'首頁下半部的儀表板區塊（權限用）。',steps:['見首頁說明'],rules:['在角色權限中控制誰看得到儀表板區塊'],ex:[]},
   home:{purpose:'首頁＝待辦＋營運儀表板。上半部是今天要處理的事；下半部是獎金總覽，卡片、長條、醫師列都可點開看明細並條件查詢。',steps:['點待辦卡片進入對應畫面','在儀表板選店別、醫師、大類','點任一卡片或長條，彈出明細視窗，再用條件縮小範圍'],rules:['待辦與儀表板依角色權限顯示','有管轄店的帳號只看得到管轄門店的資料'],ex:['空資料時顯示「目前沒有待辦」','前 3 個月趨勢為示意值']},
@@ -1301,7 +1341,7 @@ const HELP = {
 const VERSIONS = {
   params:[{v:'0.1',date:'2026-12-11',change:'新增計算參數頁：★ 暫定值（節次進位、扣時方式、A/B/C 矩陣、舊制申報拆分、計算範圍）可調並即時重算',sow:'決定紀錄 Q1、Q12、Q13、Q15'}],
   tenants:[{v:'0.2',date:'2026-12-11',change:'租戶清單與組織架構連動；組織與租戶都可編輯'},{v:'0.1',date:'2026-12-11',change:'新增租戶與組織頁：多租戶隔離、直營組織固定寫入、加盟與其他診所模擬資料、新增租戶、組織樹維護、未對應店名'}],
-  _all:[{v:'0.6.2',date:'2026-12-11',change:'修正 10 月資料被算成 11 月：匯入日期多認得民國年（115/10/05）、月/日/年、2026.10.05、20261005、沒寫年份的 10/5，看不懂的日期會列出筆數和例子，不再默默略過；匯入後資料跨月會提示各月筆數；還原示範資料時計算期間沒有跟著還原的問題已修正；首頁月趨勢改為依計算期間往前推 3 個月；左側選單分成獎金計算結果、簽核與發放、計算設定、系統管理；品項大類、小類、廠牌改到計算參數「品項分類設定」統一維護，品項主檔只能下拉選，對不上的標紅並可一鍵加入；打開網頁預設角色為系統管理員；系統管理員（原型展示用）預設可看全部租戶、機敏欄位不遮罩，上方可一鍵改為遮罩，正式系統要關閉；每日試算的店別、醫師改成可打字搜尋、可多選的下拉選單（店別依區分組，可全選目前清單、一鍵清除），儀表板明細會帶入多選條件；選中的醫師膠囊改白字；開著「空資料展示」時頁面上方會提示並可一鍵關閉，匯入資料後自動關閉；工具列 1600px 以下收起功能版本文字。所有表格改為可換行、欄寬自動分配，不再出現左右捲軸；1440 寬螢幕工具列維持一行。直營組織改為星和聯合診所與 14 家診所名稱；租戶名稱和組織最上層公司分開；上方工具列不再擠成直排，平板與手機自動換行。租戶與組織：點租戶清單一列，右邊組織架構跟著換；組織可改名、改層級、搬到別的區、刪除（直營組織改為預設值）；租戶可編輯名稱、類型、總部管理權、計算規則、說明，也可刪除；租戶清單不再左右捲動'},{v:'0.6.1',date:'2026-12-11',change:'資料匯入：預覽可「取消」、已匯入可「清除」；上方加「取消全部預覽」「清除全部匯入」'},{v:'0.6.0',date:'2026-12-11',change:'改成多租戶：上方可切換租戶；直營組織（醫美銷售處、銷售一～三區、14 家美學院）固定寫入；新增「租戶與組織」頁與加盟店、其他診所的模擬資料；示範店名改成美學院'},{v:'0.5.0',date:'2026-12-11',change:'資料匯入改成依編號順序（1～4 設定、5～8 每月資料）；「贈送療程價格表」和「0 元特例規則」合併成「贈送與 0 元計價表」，系統自動分標準價與特例，特例也可設生效日；匯入範本表頭加註解，並附「填寫說明」工作表'},{v:'0.4.9',date:'2026-12-11',change:'成本表依制度（新制／舊制／通用）× 生效日取值，可看生效中、未生效、已被取代；加上成本檢核：匯入成本對不上、成本表缺漏、品項不在成本表會列入計算例外提醒'},{v:'0.4.8',date:'2026-12-11',change:'成本表加上類別、分組、項次，可依類別篩選；匯入與範本同步加上這三欄和生效日'},{v:'0.4.7',date:'2026-12-11',change:'0 元特例規則匯入加上檢查：只填品項、沒有備註或特殊免單原因的列會提示改放贈送療程價格表；範本改成只示範例外'},{v:'0.4.6',date:'2026-12-11',change:'醫師收據：可勾選多位醫師整批列印（一位一頁），收據字型改標楷體'},{v:'0.4.5',date:'2026-12-11',change:'醫師設定與抽成設定分工：% 只在抽成設定維護；醫師設定只收合約別、節金、合約生效日、推薦%，同一醫師可填多列記錄轉約',sow:'—'},{v:'0.4.4',date:'2026-12-11',change:'新增「醫師收據」頁籤：每月每位醫師一張收據，依診所別統計，可列印、匯出彙總；0 元特例規則一格可填多個值（「、」分隔，任一個符合即可）',sow:'—'},{v:'0.4.3',date:'2026-12-11',change:'資料匯入頁：說明文字與欄位自動換行、固定欄寬，不再出現左右捲軸',sow:'—'},{v:'0.4.2',date:'2026-12-11',change:'醫師班表匯入改用現行班表格式（診所、日期 10月2日、診次、起迄、上診／離診、時數、節次、備註1～4）；休診視同請假；Excel 時數與系統不同時列例外；匯入後計算期間跟著資料月份',sow:'—'},{v:'0.4.1',date:'2026-12-11',change:'左側選單可收合／展開（桌機）：收合後只顯示圖示，滑鼠停留顯示功能名稱，待處理數字留在圖示右上角',sow:'—'},{v:'0.4',date:'2026-12-11',change:'計算規則改依 2026/10 薪獎 Excel 與決定紀錄：4 個統一診次、節次＝時數 ÷ 3、抽成依醫師 × 分類 × 生效日、0 元贈送查價格表、整外按日加總、發放主體與代扣試算、達成率；新增計算參數頁與去識別模擬資料',sow:'PRD v0.2'},{v:'0.3.5',date:'2026-12-09',change:'上方新增「計算期間」每月下拉；所有清單表格可點欄位標題排序、每欄條件篩選（數字可 >、<、區間，日期可單日或起訖）；每日試算與儀表板明細可依日期（by day）查詢；每日試算、醫師獎金明細、月結統計卡可點擊看明細',sow:'DRB-PRD-v0.1'},{v:'0.3.4',date:'2026-12-09',change:'簽核流程改為每條獨立編輯（右側視窗）、獨立送簽，新增流程按鈕移到外面；啟用中流程的單據類型衝突檢查（含簽核中的流程，送簽、啟用、核可時都檢查）；側邊視窗加「展開全螢幕」按鈕',sow:'DRB-PRD-v0.1'},{v:'0.3.3',date:'2026-12-09',change:'0 元對照可用「品項／訂單備註包含／免單原因」組合條件；新增簽核流程設定（新增、編輯關卡、金額門檻加簽、停用、送簽），簽核單依流程逐關核可',sow:'DRB-PRD-v0.1'},{v:'0.3.2',date:'2026-12-09',change:'系統管理員（示範）擁有全部畫面與動作；資料匯入每個資料來源加「匯入後設定／編輯」按鈕，直接跳到對應頁面並開啟表格編輯（醫師設定、成本表、0 元對照）或明細（劃扣、推薦費、班表節次）',sow:'DRB-PRD-v0.1'},{v:'0.3.1',date:'2026-12-09',change:'專案改名 Dr_Bonus（醫師獎佣計算系統），文件改用 DRB 編號（DRB-PRD-v0.1、DRB-SPEC-001）；空資料展示改為全部清空（含首頁儀表板、統計卡、待辦數字、系統管理頁）',sow:'DRB-PRD-v0.1'},{v:'0.3',date:'2026-12-09',change:'每個角色首頁都有儀表板（醫師只看本人、主管只看管轄店）；儀表板併入首頁；左上改公司 LOGO；帳號新增管轄店（可多選），主管只看管轄門店資料；設定類（醫師、%、品項、成本、0 元對照、關鍵字、免單分流、權限、帳號）皆可下載範本、匯入 Excel、在表格中逐欄修改後試算、送簽；儀表板可點擊彈出明細並條件查詢；每日試算新增劃扣明細查詢；所有下載產出真實 Excel；抽屜不再被表頭蓋住；新增「醫師獎金明細」（個別醫師完整計算）；新增系統管理：帳號管理、角色與權限矩陣、資料遮蔽設定（皆送簽＋版控）；ESC 可關閉抽屜、對話框與側欄',sow:'—'},{v:'0.2.1',date:'2026-12-09',change:'修正：表格 class 與 Tailwind grid 衝突造成欄位錯位（改名 tbl）',sow:'—'},{v:'0.2',date:'2026-12-09',change:'多裝置適應：桌機／平板／手機版面；手機表格改卡片式、側欄改抽屜',sow:'—'},{v:'0.1',date:'2026-12-09',change:'原型初版：依 SOW v0.4、Q1–Q18 決議與 202611 報表欄位建立',sow:'v0.4'}],
+  _all:[{v:'0.6.2',date:'2026-12-11',change:'模擬租戶改成虛擬的 A公司（加盟：A-01、A-02 診所）和 B公司（其他診所：B-01、B-02 診所）。組織的門店可設別名（例：林口星和診所＝星和林口診所），匯入訂單、班表、推薦費時自動對回正式名稱；預設林口、板橋、中壢、士林四家；門店改名時舊名自動成為別名。對照財務 10 月結果修正：推薦費比例改用醫師自己的「○○-推」抽成（例：瘦瘦筆-推、各式點滴-推，可在計算參數設定對應）；當天這家店沒排班的劃扣，歸到同店最近的前一診（沒有就後一診），可跨日；贈送計價改成每單位價格 × 執行數量，並可用別名、營銷名稱（例：生日禮）比對；成本表「類別」當財務分類，可用「整類套用」設定整個分類的成本；算業績不含增值金；品項名稱前面的【…】標籤比對時忽略。匯入範本：日期、時間、金額欄先設好格式，範例搬到「填寫說明」工作表（不會被匯入）。修正 10 月資料被算成 11 月：匯入日期多認得民國年（115/10/05）、月/日/年、2026.10.05、20261005、沒寫年份的 10/5，看不懂的日期會列出筆數和例子，不再默默略過；匯入後資料跨月會提示各月筆數；還原示範資料時計算期間沒有跟著還原的問題已修正；首頁月趨勢改為依計算期間往前推 3 個月；左側選單分成獎金計算結果、簽核與發放、計算設定、系統管理；品項大類、小類、廠牌改到計算參數「品項分類設定」統一維護，品項主檔只能下拉選，對不上的標紅並可一鍵加入；打開網頁預設角色為系統管理員；系統管理員（原型展示用）預設可看全部租戶、機敏欄位不遮罩，上方可一鍵改為遮罩，正式系統要關閉；每日試算的店別、醫師改成可打字搜尋、可多選的下拉選單（店別依區分組，可全選目前清單、一鍵清除），儀表板明細會帶入多選條件；選中的醫師膠囊改白字；開著「空資料展示」時頁面上方會提示並可一鍵關閉，匯入資料後自動關閉；工具列 1600px 以下收起功能版本文字。所有表格改為可換行、欄寬自動分配，不再出現左右捲軸；1440 寬螢幕工具列維持一行。直營組織改為星和聯合診所與 14 家診所名稱；租戶名稱和組織最上層公司分開；上方工具列不再擠成直排，平板與手機自動換行。租戶與組織：點租戶清單一列，右邊組織架構跟著換；組織可改名、改層級、搬到別的區、刪除（直營組織改為預設值）；租戶可編輯名稱、類型、總部管理權、計算規則、說明，也可刪除；租戶清單不再左右捲動'},{v:'0.6.1',date:'2026-12-11',change:'資料匯入：預覽可「取消」、已匯入可「清除」；上方加「取消全部預覽」「清除全部匯入」'},{v:'0.6.0',date:'2026-12-11',change:'改成多租戶：上方可切換租戶；直營組織（醫美銷售處、銷售一～三區、14 家美學院）固定寫入；新增「租戶與組織」頁與加盟店、其他診所的模擬資料；示範店名改成美學院'},{v:'0.5.0',date:'2026-12-11',change:'資料匯入改成依編號順序（1～4 設定、5～8 每月資料）；「贈送療程價格表」和「0 元特例規則」合併成「贈送與 0 元計價表」，系統自動分標準價與特例，特例也可設生效日；匯入範本表頭加註解，並附「填寫說明」工作表'},{v:'0.4.9',date:'2026-12-11',change:'成本表依制度（新制／舊制／通用）× 生效日取值，可看生效中、未生效、已被取代；加上成本檢核：匯入成本對不上、成本表缺漏、品項不在成本表會列入計算例外提醒'},{v:'0.4.8',date:'2026-12-11',change:'成本表加上類別、分組、項次，可依類別篩選；匯入與範本同步加上這三欄和生效日'},{v:'0.4.7',date:'2026-12-11',change:'0 元特例規則匯入加上檢查：只填品項、沒有備註或特殊免單原因的列會提示改放贈送療程價格表；範本改成只示範例外'},{v:'0.4.6',date:'2026-12-11',change:'醫師收據：可勾選多位醫師整批列印（一位一頁），收據字型改標楷體'},{v:'0.4.5',date:'2026-12-11',change:'醫師設定與抽成設定分工：% 只在抽成設定維護；醫師設定只收合約別、節金、合約生效日、推薦%，同一醫師可填多列記錄轉約',sow:'—'},{v:'0.4.4',date:'2026-12-11',change:'新增「醫師收據」頁籤：每月每位醫師一張收據，依診所別統計，可列印、匯出彙總；0 元特例規則一格可填多個值（「、」分隔，任一個符合即可）',sow:'—'},{v:'0.4.3',date:'2026-12-11',change:'資料匯入頁：說明文字與欄位自動換行、固定欄寬，不再出現左右捲軸',sow:'—'},{v:'0.4.2',date:'2026-12-11',change:'醫師班表匯入改用現行班表格式（診所、日期 10月2日、診次、起迄、上診／離診、時數、節次、備註1～4）；休診視同請假；Excel 時數與系統不同時列例外；匯入後計算期間跟著資料月份',sow:'—'},{v:'0.4.1',date:'2026-12-11',change:'左側選單可收合／展開（桌機）：收合後只顯示圖示，滑鼠停留顯示功能名稱，待處理數字留在圖示右上角',sow:'—'},{v:'0.4',date:'2026-12-11',change:'計算規則改依 2026/10 薪獎 Excel 與決定紀錄：4 個統一診次、節次＝時數 ÷ 3、抽成依醫師 × 分類 × 生效日、0 元贈送查價格表、整外按日加總、發放主體與代扣試算、達成率；新增計算參數頁與去識別模擬資料',sow:'PRD v0.2'},{v:'0.3.5',date:'2026-12-09',change:'上方新增「計算期間」每月下拉；所有清單表格可點欄位標題排序、每欄條件篩選（數字可 >、<、區間，日期可單日或起訖）；每日試算與儀表板明細可依日期（by day）查詢；每日試算、醫師獎金明細、月結統計卡可點擊看明細',sow:'DRB-PRD-v0.1'},{v:'0.3.4',date:'2026-12-09',change:'簽核流程改為每條獨立編輯（右側視窗）、獨立送簽，新增流程按鈕移到外面；啟用中流程的單據類型衝突檢查（含簽核中的流程，送簽、啟用、核可時都檢查）；側邊視窗加「展開全螢幕」按鈕',sow:'DRB-PRD-v0.1'},{v:'0.3.3',date:'2026-12-09',change:'0 元對照可用「品項／訂單備註包含／免單原因」組合條件；新增簽核流程設定（新增、編輯關卡、金額門檻加簽、停用、送簽），簽核單依流程逐關核可',sow:'DRB-PRD-v0.1'},{v:'0.3.2',date:'2026-12-09',change:'系統管理員（示範）擁有全部畫面與動作；資料匯入每個資料來源加「匯入後設定／編輯」按鈕，直接跳到對應頁面並開啟表格編輯（醫師設定、成本表、0 元對照）或明細（劃扣、推薦費、班表節次）',sow:'DRB-PRD-v0.1'},{v:'0.3.1',date:'2026-12-09',change:'專案改名 Dr_Bonus（醫師獎佣計算系統），文件改用 DRB 編號（DRB-PRD-v0.1、DRB-SPEC-001）；空資料展示改為全部清空（含首頁儀表板、統計卡、待辦數字、系統管理頁）',sow:'DRB-PRD-v0.1'},{v:'0.3',date:'2026-12-09',change:'每個角色首頁都有儀表板（醫師只看本人、主管只看管轄店）；儀表板併入首頁；左上改公司 LOGO；帳號新增管轄店（可多選），主管只看管轄門店資料；設定類（醫師、%、品項、成本、0 元對照、關鍵字、免單分流、權限、帳號）皆可下載範本、匯入 Excel、在表格中逐欄修改後試算、送簽；儀表板可點擊彈出明細並條件查詢；每日試算新增劃扣明細查詢；所有下載產出真實 Excel；抽屜不再被表頭蓋住；新增「醫師獎金明細」（個別醫師完整計算）；新增系統管理：帳號管理、角色與權限矩陣、資料遮蔽設定（皆送簽＋版控）；ESC 可關閉抽屜、對話框與側欄',sow:'—'},{v:'0.2.1',date:'2026-12-09',change:'修正：表格 class 與 Tailwind grid 衝突造成欄位錯位（改名 tbl）',sow:'—'},{v:'0.2',date:'2026-12-09',change:'多裝置適應：桌機／平板／手機版面；手機表格改卡片式、側欄改抽屜',sow:'—'},{v:'0.1',date:'2026-12-09',change:'原型初版：依 SOW v0.4、Q1–Q18 決議與 202611 報表欄位建立',sow:'v0.4'}],
   accounts:[{v:'0.1',date:'2026-12-09',change:'新增帳號管理：角色、資料範圍、啟停用、到期日、定期審查、簽核',sow:'—'}],
   roles:[{v:'0.1',date:'2026-12-09',change:'新增角色與權限矩陣：畫面 × 動作勾選、職責衝突提示、送簽版控',sow:'—'}],
   flows:[{v:'0.1',date:'2026-12-09',change:'新增簽核流程設定：可新增、編輯關卡、金額門檻加簽、停用；異動送簽（財務主管 → 資訊主管）；簽核單依流程逐關核可',sow:'DRB-PRD-v0.1'}],
@@ -1708,9 +1748,13 @@ tenants(){
   const defParent=(parents.filter(u=>u.kind==='區')[0]||parents[parents.length-1]||{}).id;
   const tree=(pid,depth)=>units.filter(u=>u.parent===pid).map(u=>{
     const editing=state.ouEdit===u.id;
-    const row=editing?`<input id="oe_name" class="f" value="${esc(u.name)}"><select id="oe_kind" class="f">${ORG_KINDS.map(k=>`<option ${k===u.kind?'selected':''}>${k}</option>`).join('')}</select>${u.parent?`<span class="text-ink2 text-[12px]">放在</span><select id="oe_parent" class="f">${pOpt(u.parent,u.id)}</select>`:''}
-        <button class="btn btn-p h-[24px] text-[12px]" onclick="saveOrgUnit('${u.id}')">儲存</button><button class="btn h-[24px] text-[12px]" onclick="state.ouEdit=null;render()">取消</button>`
-      :`<span class="tag ${u.kind==='店'?'t-ok':u.kind==='區'?'t-brand':''}">${u.kind}</span><span class="${u.kind==='店'?'':'font-semibold'}">${esc(u.name)}</span>
+    const row=editing?`<div class="w-full grid grid-cols-1 md:grid-cols-[1fr_1.4fr_90px] gap-2 text-[12px] text-ink2 bg-p10 rounded p-2">
+        <label>名稱<input id="oe_name" class="f w-full text-ink" value="${esc(u.name)}"></label>
+        ${u.kind==='店'?`<label>別名（其他寫法，多個用「、」分隔）<input id="oe_alias" class="f w-full text-ink" value="${esc((u.alias||[]).join('、'))}" placeholder="例：林口星和診所" title="訂單、班表、推薦費上這家店的其他寫法；匯入時會自動對回正式名稱"></label>`:'<span></span>'}
+        <label>層級<select id="oe_kind" class="f w-full text-ink">${ORG_KINDS.map(k=>`<option ${k===u.kind?'selected':''}>${k}</option>`).join('')}</select></label>
+        ${u.parent?`<label>放在哪個上層底下<select id="oe_parent" class="f w-full text-ink">${pOpt(u.parent,u.id)}</select></label>`:'<span></span>'}
+        <div class="md:col-span-2 flex gap-2 items-end justify-end"><button class="btn" onclick="state.ouEdit=null;render()">取消</button><button class="btn btn-p" onclick="saveOrgUnit('${u.id}')">儲存</button></div></div>`
+      :`<span class="tag ${u.kind==='店'?'t-ok':u.kind==='區'?'t-brand':''}">${u.kind}</span><span class="${u.kind==='店'?'':'font-semibold'}">${esc(u.name)}</span>${(u.alias||[]).length?`<span class="text-[12px] text-ink2" title="匯入時這些寫法會對回「${esc(u.name)}」">別名：${(u.alias||[]).map(esc).join('、')}</span>`:''}
         ${cnt(u.name)?`<span class="text-[12px] text-ink2">本月 ${cnt(u.name)} 筆訂單</span>`:''}${u.fixed?'<span class="text-[11px] text-ink2">預設</span>':''}
         <span class="flex-1"></span>${oEdit?`<button class="btn h-[24px] text-[12px]" onclick="state.ouEdit='${u.id}';render()">編輯</button>${u.parent?`<button class="btn h-[24px] text-[12px]" onclick="delOrgUnit('${u.id}')">刪除</button>`:''}`:''}`;
     return `<div class="flex flex-wrap items-center gap-2 py-1 border-b border-line/60" style="padding-left:${depth*20}px">${row}</div>`+tree(u.id,depth+1); }).join('');
@@ -1849,13 +1893,13 @@ master(){
     body=`${cExc.length?`<div class="rd m-3 text-danger">成本檢核有 ${cExc.length} 筆異常（${[...new Set(cExc.map(x=>x.type))].map(t=>t+' '+cExc.filter(x=>x.type===t).length).join('、')}），明細在「未納入清單 › 計算例外提醒」。<button class="btn h-[26px] ml-2" onclick="go('exclude')">查看</button></div>`:''}
     <div class="flex flex-wrap gap-2 items-center px-3 pt-3">${pills('類別','costL1',cf,['全部',...l1s])}</div>
     <div class="flex flex-wrap gap-2 items-center px-3 pt-2 pb-1">${pills('制度','costScheme',sf,['全部','新制','舊制','通用'])}<span class="mx-2"></span>${pills('狀態','costView',vf,['全部','生效中','未生效','已被取代'])}<span class="text-[12px] text-ink2 ml-2">狀態以 ${PERIOD} 月底判斷</span></div>
-    <table class="tbl"><thead><tr><th>類別</th><th>分組</th><th>項次</th><th>品項</th><th>制度</th><th>成本型態</th><th class="num">成本值</th><th>生效日</th><th>狀態</th><th>版本</th></tr></thead><tbody>${rows.map(c=>`<tr><td>${esc(c.l1||'未分類')}</td><td>${esc(c.grp||'—')}</td><td>${esc(c.seq||'—')}</td><td>${esc(itemByCode[c.item]?.name||c.item)}</td><td>${SCHEME_TXT[c.scheme||'']}</td><td>${c.type==='pct'?'%':'單位金額'}</td><td class="num">${c.value}${c.type==='pct'?'%':''}</td><td>${c.from||'<span class="text-ink2">未填（一直有效）</span>'}</td><td>${stTag(costState(c,asOf))}</td><td>${c.ver}</td></tr>`).join('')||`<tr><td colspan="10">${empty('沒有符合條件的成本資料')}</td></tr>`}</tbody></table>`; }
+    <table class="tbl"><thead><tr><th>類別</th><th>分組</th><th>項次</th><th>品項</th><th>制度</th><th>成本型態</th><th class="num">成本值</th><th>生效日</th><th>狀態</th><th>版本</th></tr></thead><tbody>${rows.map(c=>`<tr><td>${esc(c.l1||'未分類')}</td><td>${esc(c.grp||'—')}</td><td>${esc(c.seq||'—')}</td><td>${esc(itemByCode[c.item]?.name||c.item)}${(c.alias||[]).length?`<div class="text-[12px] text-ink2" style="white-space:normal">別名：${esc(c.alias.join('、'))}</div>`:''}</td><td>${SCHEME_TXT[c.scheme||'']}</td><td>${c.type==='pct'?'%':'單位金額'}</td><td class="num">${c.value}${c.type==='pct'?'%':''}</td><td>${c.from||'<span class="text-ink2">未填（一直有效）</span>'}</td><td>${stTag(costState(c,asOf))}</td><td>${c.ver}</td></tr>`).join('')||`<tr><td colspan="10">${empty('沒有符合條件的成本資料')}</td></tr>`}</tbody></table>`; }
   if(tab==='zprice'){ const zv=state.zpView||'全部';
-    const all=GIFT_TABLE.map(g=>({k:'標準價',item:itemByCode[g.item]?.name||g.item,remark:'',free:'',price:g.price,cat:g.cat,from:g.from==='2000-01-01'?'':g.from,note:g.note})).concat(ZERO_MAP.map(z=>({k:'特例',item:z.item?zAlts(z.item).map(c=>itemByCode[c]?.name||c).join('、'):'',remark:z.remark,free:z.free,price:z.amount,cat:'',from:z.from||'',note:z.note})));
+    const all=GIFT_TABLE.map(g=>({k:'標準價',item:(itemByCode[g.item]?.name||g.item)+((g.alias||[]).length?'（別名：'+g.alias.join('、')+'）':''),remark:'',free:'',price:g.price,cat:g.cat,from:g.from==='2000-01-01'?'':g.from,note:g.note})).concat(ZERO_MAP.map(z=>({k:'特例',item:z.item?zAlts(z.item).map(c=>itemByCode[c]?.name||c).join('、'):'',remark:[z.remark?'備註含：'+z.remark:'',z.camp?'營銷名稱含：'+z.camp:''].filter(Boolean).join('／'),free:z.free,price:z.amount,cat:'',from:z.from||'',note:z.note})));
     const rows=all.filter(r=>zv==='全部'||r.k===zv);
     body=`<div class="text-[12px] text-ink2 px-3 pt-2 leading-5">0 元單的計價順序：不帶金額關鍵字、「不給／排除」的免單原因 → <b>特例</b>（有訂單備註或特殊免單原因，條件最多的一條優先）→ <b>標準價</b>（依品項與執行日取最新已生效的價格；分類「不計」＝0）→ 都沒有就列入「未納入清單」等人工判定。</div>
     <div class="flex flex-wrap gap-2 items-center px-3 pt-2 pb-1">${['全部','標準價','特例'].map(x=>`<span class="pill cursor-pointer ${zv===x?'on':''}" onclick="state.zpView='${x}';render()">${x}（${x==='全部'?all.length:all.filter(r=>r.k===x).length}）</span>`).join('')}</div>
-    <table class="tbl wrap"><thead><tr><th>類型</th><th>品項</th><th>訂單備註包含</th><th>免單原因</th><th class="num">計算價格</th><th>對應財務分類</th><th>生效日</th><th>說明</th></tr></thead><tbody>${rows.map(r=>`<tr><td><span class="tag ${r.k==='特例'?'t-warn':'t-brand'}">${r.k}</span></td><td>${r.item?esc(r.item):'<span class="text-ink2">任何品項</span>'}</td><td>${esc(r.remark||'')||'—'}</td><td>${esc(r.free||'')||'—'}</td><td class="num">${fmt(r.price)}</td><td>${r.cat==='不計'?'<span class="tag t-warn">不計</span>':esc(r.cat||'')||'—'}</td><td>${r.from||'<span class="text-ink2">一直有效</span>'}</td><td class="text-ink2">${esc(r.note||'')}</td></tr>`).join('')||'<tr><td colspan="8" class="text-ink2">尚無資料</td></tr>'}</tbody></table>`; }
+    <table class="tbl wrap"><thead><tr><th>類型</th><th>品項</th><th>備註／營銷名稱包含</th><th>免單原因</th><th class="num">計算價格（每 1 數量）</th><th>對應財務分類</th><th>生效日</th><th>說明</th></tr></thead><tbody>${rows.map(r=>`<tr><td><span class="tag ${r.k==='特例'?'t-warn':'t-brand'}">${r.k}</span></td><td>${r.item?esc(r.item):'<span class="text-ink2">任何品項</span>'}</td><td>${esc(r.remark||'')||'—'}</td><td>${esc(r.free||'')||'—'}</td><td class="num">${fmt(r.price)}</td><td>${r.cat==='不計'?'<span class="tag t-warn">不計</span>':esc(r.cat||'')||'—'}</td><td>${r.from||'<span class="text-ink2">一直有效</span>'}</td><td class="text-ink2">${esc(r.note||'')}</td></tr>`).join('')||'<tr><td colspan="8" class="text-ink2">尚無資料</td></tr>'}</tbody></table>`; }
   if(tab==='keywords') body=`<div class="p-3 text-[12px] text-ink2">命中「不帶金額」者不帶 0 元計價表金額（Q9）；「建議」只提供人工判定參考；免單原因分流（Q20 待確認）。異動需送簽、財務主管核可。</div>
    <table class="tbl"><thead><tr><th>關鍵字</th><th>類型</th><th>建議判定</th><th></th></tr></thead><tbody>${KEYWORDS.map(k=>`<tr><td>${k.word}</td><td><span class="tag ${k.type==='noamt'?'t-err':'t-warn'}">${k.type==='noamt'?'不帶金額':'建議'}</span></td><td>${k.type==='noamt'?'不給、不填金額':k.suggest}</td><td>${can('master','edit')?`<button class="btn btn-d h-[26px]" onclick="draftKeyword('del','${k.id}')">刪除（送簽）</button>`:''}</td></tr>`).join('')}</tbody></table>
    ${can('master','edit')?`<div class="p-3 flex flex-wrap gap-2 items-center"><input id="kwNew" class="f" placeholder="新關鍵字"><select id="kwType" class="f"><option value="noamt">不帶金額</option><option value="suggest">建議（不給）</option></select><button class="btn btn-p" onclick="draftKeyword('add')">新增並送簽</button></div>`:''}
@@ -1881,6 +1925,8 @@ _paramsBase(){
     ${row('扣時單位（分）',numIn('unitMin',CFG.unitMin,'w-16'),'遲到、早退、診中扣時的單位')}
     ${row('診中做整外的扣時',sel('inSessionDeduct',CFG.inSessionDeduct,[['remark','依班表備註「扣0.5H」（Excel）'],['auto','系統自動扣 1 單位']]),'依備註時，看診時段內有整外但班表沒註記，列入例外提醒')}
     ${row('平手時標示',sel('tieWinner',CFG.tieWinner,[['操作費','操作費'],['節金','節金']]),'只影響「勝出」標示，金額相同')}
+    ${row('增值金算進計算基準',`<label class="inline-flex items-center gap-2"><input type="checkbox" ${ed?'':'disabled'} ${CFG.bonusInBase?'checked':''} onchange="setBonusInBase(this.checked)"> 算進去</label>`,'財務做法是不算：計算基準＝已執行金額＝現款＋儲值金。勾選後改成現款＋儲值金＋增值金')}
+    ${row('整外分類（不取其高）',`<input class="f w-56" ${ed?'':'disabled'} value="${esc((CFG.nomaxCats||[]).join('、'))}" onchange="setNomaxCats(this.value)">`,'這些財務分類的操作費按日加總、直接加上去，不跟節金取其高；分類名以「-推」結尾的一律算整外（財務做法）。用「、」分隔')}
     ${row('診次時間',SESSIONS.map((s,i)=>`<div class="flex items-center gap-1 mb-1"><span class="w-12">${s.name}</span><input class="f w-20 num" ${ed?'':'disabled'} value="${s.start}" onchange="setSlot(${i},'start',this.value)">–<input class="f w-20 num" ${ed?'':'disabled'} value="${s.end}" onchange="setSlot(${i},'end',this.value)"></div>`).join(''),'執行時間 ≥ 該診開始時間即歸該診；早於第一診列「劃扣校正」')}
   </tbody></table>`)}</div>
   <div><div class="font-semibold mb-1">合約與發放</div>${card(`<table class="tbl"><tbody>
@@ -1890,7 +1936,7 @@ _paramsBase(){
     ${row('代繳國庫',`<div class="flex items-center gap-1 text-[12px]">比例 ${numIn('tax.nt.rate',CFG.tax.nt.rate,'w-16',100)}%　門檻 ≥ ${numIn('tax.nt.threshold',CFG.tax.nt.threshold,'w-24')}</div>`,'依各發放主體本月總計判斷，無條件捨去')}
     ${row('二代健保',`<div class="flex items-center gap-1 text-[12px]">比例 ${numIn('tax.nhi.rate',CFG.tax.nhi.rate,'w-16',100)}%　門檻 ≥ ${numIn('tax.nhi.threshold',CFG.tax.nhi.threshold,'w-24')}</div>`,'依各發放主體本月總計判斷，四捨五入')}
   </tbody></table>`)}
-  <div class="font-semibold mt-3 mb-1">美療／保養品推薦比例 <span class="text-[12px] text-ink2 font-normal">發放主體「${esc(CFG.referralEntity)}」</span></div>${card(`<table class="tbl"><thead><tr><th>推薦分類</th><th>生效日</th><th class="num">比例 %</th></tr></thead><tbody>
+  <div class="font-semibold mt-3 mb-1">美療／保養品推薦比例 <span class="text-[12px] text-ink2 font-normal">發放主體「${esc(CFG.referralEntity)}」</span></div><div class="text-[12px] text-ink2 mb-1">醫師的抽成設定有「○○-推」分類時，推薦費先用那個比例（例：瘦瘦筆-推、各式點滴-推、增肌減脂-推），沒有才用下表。品項分類對照：${Object.entries(CFG.refCatMap||{}).map(([k,v])=>esc(k)+' → '+esc(v)).join('、')}</div>${card(`<table class="tbl"><thead><tr><th>推薦分類</th><th>生效日</th><th class="num">比例 %</th></tr></thead><tbody>
     ${CFG.referralRates.map((r,i)=>`<tr><td>${esc(r.cat)}</td><td>${r.effective==='2000-01-01'?'—（最早）':r.effective}</td><td class="num">${numIn(`referralRates.${i}.rate`,r.rate,'w-16',100)}</td></tr>`).join('')}
   </tbody></table>`)}</div></div>
   <div class="flex gap-2 mt-3">${ed?`<button class="btn" onclick="resetParams()"><i data-lucide="rotate-ccw" class="w-4 h-4"></i>恢復預設值</button>`:''}</div>`;
@@ -2464,19 +2510,19 @@ const SETDEFS = {
       const o={code:r.code,name:r.name,alias:String(r.alias||'').split(/[、,]/).map(x=>x.trim()).filter(Boolean),l1:r.l1,l2:r.l2||'',brand:r.brand||'',maxType:inv(MAXT,r.maxType)||'max',needsDoctor:r.needsDoctor!=='否',referral:r.referral==='是',surgery:r.surgery==='是',unit:r.unit||''};
       if(i>=0) Object.assign(ITEMS[i],o); else { ITEMS.push(o); itemByCode[o.code]=o; } })},
   costs:{name:'成本表',page:'master',money:true,key:['item','scheme','from'],
-    cols:[{k:'l1',h:'類別'},{k:'grp',h:'分組'},{k:'seq',h:'項次'},{k:'item',h:'品項代碼',req:1,ref:'item'},{k:'scheme',h:'制度',opts:['新制','舊制','通用'],req:1},{k:'type',h:'成本型態',opts:['%','單位金額'],req:1},{k:'value',h:'成本值',type:'num',req:1,min:0},{k:'from',h:'生效日',type:'date',req:1}],
-    get:()=>COSTS.slice().sort(costSort).map(c=>({l1:c.l1||'',grp:c.grp||'',seq:c.seq||'',item:c.item,scheme:SCHEME_TXT[c.scheme||''],type:c.type==='pct'?'%':'單位金額',value:c.value,from:c.from})),
-    apply:rows=>rows.forEach(r=>{ const sc=schemeOf(r.scheme); const i=COSTS.findIndex(c=>c.item===r.item&&(c.scheme||'')===sc&&(c.from||'')===(r.from||'')); if(r._void){ if(i>=0) COSTS.splice(i,1); return; } const o={l1:r.l1||'',grp:r.grp||'',seq:r.seq||'',item:r.item,scheme:sc,type:r.type==='%'?'pct':'amt',value:+r.value,from:r.from,ver:'v'+((COSTS[i]?.ver||'v0').slice(1)*1+1)}; if(i>=0) COSTS[i]=o; else COSTS.push(o); })},
-  zprice:{name:'贈送與 0 元計價表',page:'master',money:true,key:['item','remark','free','from'],
-    cols:[{k:'kind',h:'類型（自動判斷）',opts:['','標準價','特例']},{k:'item',h:'品項代碼（特例可空白＝任何品項）',atLeast:['item','remark','free']},{k:'remark',h:'訂單備註包含'},{k:'free',h:'免單原因',opts:['',...FREE_ROUTE.map(f=>f.reason)]},{k:'price',h:'計算價格',type:'num',req:1,min:0},{k:'cat',h:'對應財務分類（不計＝0）'},{k:'from',h:'生效日'},{k:'note',h:'說明'}],
-    get:()=>GIFT_TABLE.map(g=>({kind:'標準價',item:g.item,remark:'',free:'',price:g.price,cat:g.cat||'',from:g.from==='2000-01-01'?'':g.from,note:g.note||''})).concat(ZERO_MAP.map(z=>({kind:'特例',item:z.item||'',remark:z.remark||'',free:z.free||'',price:z.amount,cat:z.cat||'',from:z.from||'',note:z.note||''}))),
+    cols:[{k:'l1',h:'類別'},{k:'grp',h:'分組'},{k:'seq',h:'項次'},{k:'item',h:'品項代碼（整類＝（整類）分類名）',req:1,ref:'item'},{k:'alias',h:'別名（、分隔）'},{k:'scheme',h:'制度',opts:['新制','舊制','通用'],req:1},{k:'type',h:'成本型態',opts:['%','單位金額'],req:1},{k:'value',h:'成本值',type:'num',req:1,min:0},{k:'from',h:'生效日',type:'date',req:1}],
+    get:()=>COSTS.slice().sort(costSort).map(c=>({l1:c.l1||'',grp:c.grp||'',seq:c.seq||'',item:c.item,alias:(c.alias||[]).join('、'),scheme:SCHEME_TXT[c.scheme||''],type:c.type==='pct'?'%':'單位金額',value:c.value,from:c.from})),
+    apply:rows=>rows.forEach(r=>{ const sc=schemeOf(r.scheme); const i=COSTS.findIndex(c=>c.item===r.item&&(c.scheme||'')===sc&&(c.from||'')===(r.from||'')); if(r._void){ if(i>=0) COSTS.splice(i,1); return; } const o={l1:r.l1||'',grp:r.grp||'',seq:r.seq||'',item:r.item,cat:String(r.item).startsWith(CAT_COST_PREFIX)?String(r.item).slice(CAT_COST_PREFIX.length):'',alias:String(r.alias||'').split(/[、,|]/).map(x=>x.trim()).filter(Boolean),scheme:sc,type:r.type==='%'?'pct':'amt',value:+r.value,from:r.from,ver:'v'+((COSTS[i]?.ver||'v0').slice(1)*1+1)}; if(i>=0) COSTS[i]=o; else COSTS.push(o); })},
+  zprice:{name:'贈送與 0 元計價表',page:'master',money:true,key:['item','remark','camp','free','from'],
+    cols:[{k:'kind',h:'類型（自動判斷）',opts:['','標準價','特例']},{k:'item',h:'品項代碼（特例可空白＝任何品項）',atLeast:['item','remark','camp','free']},{k:'alias',h:'別名（、分隔）'},{k:'remark',h:'訂單備註包含'},{k:'camp',h:'營銷名稱包含'},{k:'free',h:'免單原因',opts:['',...FREE_ROUTE.map(f=>f.reason)]},{k:'price',h:'計算價格',type:'num',req:1,min:0},{k:'cat',h:'對應財務分類（不計＝0）'},{k:'from',h:'生效日'},{k:'note',h:'說明'}],
+    get:()=>GIFT_TABLE.map(g=>({kind:'標準價',item:g.item,alias:(g.alias||[]).join('、'),remark:'',camp:'',free:'',price:g.price,cat:g.cat||'',from:g.from==='2000-01-01'?'':g.from,note:g.note||''})).concat(ZERO_MAP.map(z=>({kind:'特例',item:z.item||'',alias:'',remark:z.remark||'',camp:z.camp||'',free:z.free||'',price:z.amount,cat:z.cat||'',from:z.from||'',note:z.note||''}))),
     apply:rows=>rows.forEach(r=>{ const fr=String(r.from||'').trim(), f0=fr||'2000-01-01';
-      const isSp=r.kind==='特例'||!!String(r.remark||'').trim()||!zAlts(r.free).every(x=>(FREE_ROUTE.find(f=>f.reason===x)||{}).route==='map')||!r.item;
+      const isSp=r.kind==='特例'||!!String(r.remark||'').trim()||!!String(r.camp||'').trim()||!zAlts(r.free).every(x=>(FREE_ROUTE.find(f=>f.reason===x)||{}).route==='map')||!r.item;
       const gi=GIFT_TABLE.findIndex(g=>g.item===r.item&&!String(r.remark||'').trim()&&!r.free&&(g.from||'2000-01-01')===f0);
-      const zi=ZERO_MAP.findIndex(z=>(z.item||'')===(r.item||'')&&(z.remark||'')===String(r.remark||'').trim()&&(z.free||'')===(r.free||'')&&(z.from||'')===fr);
+      const zi=ZERO_MAP.findIndex(z=>(z.item||'')===(r.item||'')&&(z.remark||'')===String(r.remark||'').trim()&&(z.camp||'')===String(r.camp||'').trim()&&(z.free||'')===(r.free||'')&&(z.from||'')===fr);
       if(r._void){ if(zi>=0) ZERO_MAP.splice(zi,1); else if(gi>=0) GIFT_TABLE.splice(gi,1); return; }
-      if(isSp){ if(gi>=0) GIFT_TABLE.splice(gi,1); const o={item:r.item||'',remark:String(r.remark||'').trim(),free:r.free||'',amount:+r.price,cat:r.cat||'',from:fr,note:r.note||''}; if(zi>=0) ZERO_MAP[zi]=o; else ZERO_MAP.push(o); }
-      else { if(zi>=0) ZERO_MAP.splice(zi,1); const o={item:r.item,price:+r.price,cat:r.cat||'',from:f0,note:r.note||''}; if(gi>=0) GIFT_TABLE[gi]=o; else GIFT_TABLE.push(o); } })},
+      if(isSp){ if(gi>=0) GIFT_TABLE.splice(gi,1); const o={item:r.item||'',remark:String(r.remark||'').trim(),camp:String(r.camp||'').trim(),free:r.free||'',amount:+r.price,cat:r.cat||'',from:fr,note:r.note||''}; if(zi>=0) ZERO_MAP[zi]=o; else ZERO_MAP.push(o); }
+      else { if(zi>=0) ZERO_MAP.splice(zi,1); const o={item:r.item,alias:zAlts(r.alias),price:+r.price,cat:r.cat||'',from:f0,note:r.note||''}; if(gi>=0) GIFT_TABLE[gi]=o; else GIFT_TABLE.push(o); } })},
   keywords:{name:'關鍵字維護',page:'master',money:true,key:['word'],
     cols:[{k:'word',h:'關鍵字',req:1},{k:'type',h:'類型',opts:Object.values(KWT),req:1}],
     get:()=>KEYWORDS.map(k=>({word:k.word,type:KWT[k.type]})),
@@ -2528,7 +2574,7 @@ function cellErr(def,r,c,dups){
   if(c.type==='date'&&!/^\d{4}-\d{2}-\d{2}$/.test(sv)) return '日期格式 YYYY-MM-DD';
   const O=c.optsFor?c.optsFor(r):c.opts;
   if(O&&!O.includes(sv)) return c.dict?(c.k==='l2'&&catL2All().includes(sv)?`「${sv}」不屬於大類「${r.l1||'—'}」，請到計算參數調整`:'不在分類設定中，請到「計算參數 → 品項分類設定」新增'):'允許值：'+O.join('／');
-  if(c.ref==='item'&&!itemByCode[sv]&&!(state.grid&&SETDEFS.items&&false)) return '品項主檔沒有此代碼';
+  if(c.ref==='item'&&!itemByCode[sv]&&!String(sv).startsWith(CAT_COST_PREFIX)&&!(state.grid&&SETDEFS.items&&false)) return '品項主檔沒有此代碼';
   if(c.ref==='doctor'&&!docById(sv)) return '醫師主檔沒有此代碼';
   if(c.ref==='roles'&&sv.split(/[、,]/).some(x=>x.trim()&&!ROLES[x.trim()])) return '有不存在的角色代碼';
   if(c.ref==='scope'&&!(sv==='全部'||sv.split(/[、,]/).every(x=>STORES.includes(x.trim()))||/^本人：D\d+/.test(sv))) return '全部／店名（、分隔）／本人：醫師代碼';
@@ -2698,13 +2744,13 @@ const tenantSeed = t => {
   const doc=(id,name,fee)=>({id,name,status:'在職',contracts:[{from:'2026-01-01',type:'new'}],fee,confirmed:true,tier:'B',rates:[{level:'大類',key:'微整形',pct:20},{level:'大類',key:'雷射',pct:25},{level:'大類',key:'電音波',pct:30},{level:'推薦',key:'*',pct:5}],versions:[{v:'v1',from:'2026-01-01',by:'管理者',approver:'管理者',note:'模擬資料'}]});
   const ln=(id,d,s,at,item,qty,cash)=>({id,order:'X'+id,member:'M'+id,cust:'顧客'+id.slice(-1),doctor:d,store:s,at,item,qty,cash,stored:0,bonus:0,remark:'',free:''});
   const sc=(id,d,s,date,session,start,end)=>({id,doctor:d,store:s,date,session,start,end,in:start,out:end});
-  if(t==='T02') return {DOCTORS:[doc('D21','加盟醫師A',5000),doc('D22','加盟醫師B',4500)],
-    SCHEDULE:[sc('S21','D21','曜光信義店','2026-11-03','早診','10:00','12:00'),sc('S22','D21','曜光信義店','2026-11-04','午1診','12:00','15:00'),sc('S23','D22','曜光新莊店','2026-11-03','午2診','15:00','18:00')],
-    LINES:[ln('L201','D21','曜光信義店','2026-11-03 10:30','IT003',1,9000),ln('L202','D21','曜光信義店','2026-11-04 13:00','IT001',2,12000),ln('L203','D22','曜光新莊店','2026-11-03 16:00','IT006',200,60000)],
+  if(t==='T02') return {DOCTORS:[doc('D21','A公司醫師A',5000),doc('D22','A公司醫師B',4500)],
+    SCHEDULE:[sc('S21','D21','A-01診所','2026-11-03','早診','10:00','12:00'),sc('S22','D21','A-01診所','2026-11-04','午1診','12:00','15:00'),sc('S23','D22','A-02診所','2026-11-03','午2診','15:00','18:00')],
+    LINES:[ln('L201','D21','A-01診所','2026-11-03 10:30','IT003',1,9000),ln('L202','D21','A-01診所','2026-11-04 13:00','IT001',2,12000),ln('L203','D22','A-02診所','2026-11-03 16:00','IT006',200,60000)],
     REF_ORDERS:[],STORES:orgStores('T02'),PERIOD:'2026-11'};
-  if(t==='T03') return {DOCTORS:[doc('D31','晨曦醫師A',6000)],
-    SCHEDULE:[sc('S31','D31','晨曦診所','2026-11-03','早診','10:00','12:00'),sc('S32','D31','晨曦診所','2026-11-05','午2診','15:00','18:00')],
-    LINES:[ln('L301','D31','晨曦診所','2026-11-03 10:20','IT004',1,8000),ln('L302','D31','晨曦診所','2026-11-05 16:00','IT001',3,18000)],
+  if(t==='T03') return {DOCTORS:[doc('D31','B公司醫師A',6000)],
+    SCHEDULE:[sc('S31','D31','B-01診所','2026-11-03','早診','10:00','12:00'),sc('S32','D31','B-02診所','2026-11-05','午2診','15:00','18:00')],
+    LINES:[ln('L301','D31','B-01診所','2026-11-03 10:20','IT004',1,8000),ln('L302','D31','B-02診所','2026-11-05 16:00','IT001',3,18000)],
     REF_ORDERS:[],STORES:orgStores('T03'),PERIOD:'2026-11'};
   return {DOCTORS:[],SCHEDULE:[],LINES:[],REF_ORDERS:[],STORES:orgStores(t),PERIOD:'2026-11'};
 };
@@ -2733,6 +2779,7 @@ function addOrgUnit(){
   const P=ORG_UNITS.find(u=>u.id===parent); if(!P){ toast('請選上層'); return; }
   if(ORG_KINDS.indexOf(kind)<=ORG_KINDS.indexOf(P.kind)){ toast(`「${kind}」不能放在「${P.kind}」底下`); return; }
   if(ORG_UNITS.some(u=>u.tenant===t&&u.name===name)){ toast('同一家公司已有這個名稱'); return; }
+  { const ua=storeByAlias(t,name); if(ua&&ua!==name){ toast(`「${name}」已是「${ua}」的別名`); return; } }
   ORG_UNITS.push({id:'U'+Date.now().toString(36),tenant:t,parent,name,kind});
   const S=storesOf(t); if(kind==='店'&&!S.includes(name)) S.push(name);
   logAudit('新增組織',TENANTS.find(x=>x.id===t).name,`${P.name} > ${name}（${kind}）`); render();
@@ -2740,6 +2787,7 @@ function addOrgUnit(){
 function saveOrgUnit(id){
   const u=ORG_UNITS.find(x=>x.id===id); if(!u) return;
   const name=String($('#oe_name').value||'').trim(), kind=$('#oe_kind').value, parent=u.parent?$('#oe_parent').value:'';
+  const ae=$('#oe_alias'); let alias=ae?[...new Set(String(ae.value||'').split(/[、,，;；\n]/).map(x=>x.trim()).filter(x=>x&&x!==name))]:(u.alias||[]);
   if(!name){ toast('請填名稱'); return; }
   if(ORG_UNITS.some(x=>x.tenant===u.tenant&&x.id!==id&&x.name===name)){ toast('同一家公司已有這個名稱'); return; }
   const kids=ORG_UNITS.filter(x=>x.parent===id);
@@ -2747,12 +2795,19 @@ function saveOrgUnit(id){
   const P=ORG_UNITS.find(x=>x.id===parent);
   if(parent&&(!P||ORG_KINDS.indexOf(kind)<=ORG_KINDS.indexOf(P.kind))){ toast(`「${kind}」不能放在「${P?P.kind:'—'}」底下`); return; }
   if(kids.some(k=>ORG_KINDS.indexOf(k.kind)<=ORG_KINDS.indexOf(kind))){ toast(`底下有「${kids[0].kind}」，不能改成「${kind}」`); return; }
+  const others=ORG_UNITS.filter(x=>x.tenant===u.tenant&&x.id!==id);
+  const clash=alias.find(a=>others.some(x=>normStore(x.name)===normStore(a)||(x.alias||[]).some(b=>normStore(b)===normStore(a))));
+  if(clash){ toast(`別名「${clash}」已經是別家店的名稱或別名`); return; }
   const S=storesOf(u.tenant), old=u.name, wasStore=u.kind==='店';
+  if(wasStore&&old!==name&&!alias.includes(old)) alias.push(old); // 改名後舊名自動當別名，舊資料照樣對得上
   if(wasStore){ const i=S.indexOf(old); if(i>=0) S.splice(i,1); }
-  Object.assign(u,{name,kind,parent});
+  const oldAlias=(u.alias||[]).join('、');
+  Object.assign(u,{name,kind,parent,alias:kind==='店'?alias:[]});
   if(kind==='店'&&!S.includes(name)) S.push(name);
-  state.ouEdit=null; logAudit('修改組織',TENANTS.find(x=>x.id===u.tenant).name,`${old} → ${name}（${kind}${P?'，放在 '+P.name:''}）`); render();
-  if(wasStore&&old!==name&&u.tenant===state.tenant&&[...LINES,...SCHEDULE].some(x=>x.store===old)) toast(`資料裡仍是「${old}」，會列在「未對應的店名」`);
+  // 已匯入的資料：店名是別名的，改成正式名稱
+  let moved=0; if(kind==='店'&&u.tenant===state.tenant){ const set=new Set(u.alias.map(normStore)); [...LINES,...SCHEDULE,...REF_ORDERS].forEach(x=>{ ['store','orderStore'].forEach(k=>{ if(x[k]&&x[k]!==name&&set.has(normStore(x[k]))){ x[k]=name; moved++; } }); }); u.alias.forEach(a=>{ const i=S.indexOf(a); if(i>=0) S.splice(i,1); }); }
+  state.ouEdit=null; logAudit('修改組織',TENANTS.find(x=>x.id===u.tenant).name,`${old} → ${name}（${kind}${P?'，放在 '+P.name:''}）${oldAlias!==u.alias.join('、')?`；別名：${u.alias.join('、')||'無'}`:''}`); render();
+  if(moved) toast(`已把 ${moved} 筆資料的店名對回「${name}」`);
 }
 function delOrgUnit(id){
   const u=ORG_UNITS.find(x=>x.id===id); if(!u||!u.parent) return;
@@ -2796,16 +2851,22 @@ const unmappedStores = () => { const org=new Set(orgStores(state.tenant)); retur
 let DEFAULT_RATES = {微整形:20,雷射:25,電音波:30,再生醫學:20,藥水點痣:20,美白點滴:5,藥品:5,美容療程:10};
 let DEFAULT_FEE = 5000, DEFAULT_REF = 5;
 // 未匯入品項主檔時的預設分類規則（〔預設〕，待財務確認 Q21）
+// v0.6.2：整外（不取其高、按日加總）分類：計算參數可改；名稱以「-推」結尾的分類一律算整外（財務做法）
+function isNomaxCat(cat){ cat=String(cat||'').trim(); return (CFG.nomaxCats||[]).includes(cat) || /-推$/.test(cat); }
+function setBonusInBase(v){ if(!can('params','edit')) return; CFG.bonusInBase=!!v; logAudit('修改計算參數','增值金算進計算基準',v?'否 → 是':'是 → 否'); render(); toast('已更新，結果已重算'); }
+function setNomaxCats(v){ if(!can('params','edit')) return; const old=(CFG.nomaxCats||[]).join('、'); CFG.nomaxCats=String(v).split(/[、,]/).map(x=>x.trim()).filter(Boolean);
+  let k=0; ITEMS.forEach(i=>{ if(i.assumed&&i.maxType!=='ref'){ const t=isNomaxCat(i.l1)?'nomax':'max'; if(i.maxType!==t){ i.maxType=t; k++; } } });
+  logAudit('修改計算參數','整外分類',`${old} → ${CFG.nomaxCats.join('、')}`); render(); toast(`已套用並重算，${k} 個品項改變取其高類型`); }
 const DEFAULT_ITEM_RULE = cat => ({
-  maxType: cat==='電音波'?'nomax' : (['藥品','美白點滴'].includes(cat)?'ref':'max'),
+  maxType: isNomaxCat(cat)?'nomax' : (['藥品','美白點滴'].includes(cat)?'ref':'max'),
   needsDoctor: !['再生醫學','美白點滴','藥品','美容療程'].includes(cat),
   surgery: cat==='手術'
 });
 const IMPORT_DEFS = {
   docs: {name:'醫師設定', hint:'範本欄位：醫師、合約別、節金、生效日（合約生效日）、推薦%。轉約時同一醫師填兩列（例：舊約 2025-01-01、新約 2026-04-01）。各分類 % 請用「抽成設定」匯入，這裡的 % 欄會略過', required:['醫師','合約別','節金']},
   rates:{name:'抽成設定', hint:'範本欄位：醫師、生效日、品項分類、抽成%（0.22 或 22 皆可）。各分類 % 只在這裡維護；同一分類調 % 時加一列新的生效日。匯入會取代該醫師原本的分類 %，推薦% 不受影響', required:['醫師','生效日','品項分類','抽成%']},
-  cost: {name:'成本表', hint:'範本欄位：類別、分組、項次、品項名稱、制度（新制／舊制／空白＝通用）、型態（%／金額）、值、生效日。同一品項可依制度、生效日列多列；計算時依醫師當天的合約別，取已生效的最新一列', required:['品項名稱','型態','值']},
-  zprice:{name:'贈送與 0 元計價表', hint:'原「贈送療程價格表」和「0 元特例規則」合成一張。只填品項（免單原因空白或「現行優惠贈送」）＝標準價；有填訂單備註、或其他免單原因＝特例，特例優先於標準價。同一格多個值用「、」分隔＝任一個符合即可。調價時加一列新的生效日', required:['計算價格|對照金額']},
+  cost: {name:'成本表', hint:'範本欄位：類別（財務分類）、分組、項次、品項名稱、別名、整類套用、制度（新制／舊制／空白＝通用）、型態（%／金額）、值、生效日、說明。同一品項可依制度、生效日列多列；計算時依醫師當天的合約別，取已生效的最新一列', required:['品項名稱','型態','值']},
+  zprice:{name:'贈送與 0 元計價表', hint:'原「贈送療程價格表」和「0 元特例規則」合成一張。計算價格是每 1 個執行數量的價格。只填品項（免單原因空白或「現行優惠贈送」）＝標準價；有填訂單備註、或其他免單原因＝特例，特例優先於標準價。同一格多個值用「、」分隔＝任一個符合即可。調價時加一列新的生效日', required:['計算價格|對照金額']},
   sched:{name:'醫師班表', hint:'沿用現行醫師班表格式：診所、日期（10月2日 或 2026/10/02）、星期、醫師、診次、起、迄、上診時間、離診時間、時數、節次、備註1～4。上診／離診空白且備註寫請假、休診，或時數為 0，視為不計節；時數、節次只拿來比對系統計算', required:['醫師','日期','診所|店別','起|開始','迄|結束']},
   op:   {name:'領健劃扣明細（醫師操作費）', hint:'現行「醫師操作費」工作表', required:['執行日期','項目名稱','執行醫生','現款支付','執行數量']},
   ref:  {name:'推薦費訂單', hint:'現行「醫師推薦費」工作表（領健分診醫生）；雙美可用同欄位', required:['訂單號','分診醫生','現款支付']},
@@ -2813,37 +2874,58 @@ const IMPORT_DEFS = {
 };
 const TEMPLATES = {
   sched:[['診所','日期','星期','醫師','診次','起','迄','上診時間','離診時間','時數','節次','備註1','備註2','備註3','備註4'],
-    ['店甲','10月2日','星期五','醫師A','午1診','13:00','15:00','13:00','15:00','2:00','0.67','','','',''],
-    ['店甲','10月2日','星期五','醫師A','晚診','18:00','20:00','18:00','19:30','1:30','0.50','10月2日','19:30-20:00','電音波',''],
-    ['店甲','10月9日','星期五','醫師A','午2診','15:00','18:00','','','0:00','0.00','請假','','',''],
+    ['店甲','2026-10-02','星期五','醫師A','午1診','13:00','15:00','13:00','15:00','2:00','0.67','','','',''],
+    ['店甲','2026-10-02','星期五','醫師A','晚診','18:00','20:00','18:00','19:30','1:30','0.50','10/2','19:30-20:00','電音波',''],
+    ['店甲','2026-10-09','星期五','醫師A','午2診','15:00','18:00','','','0:00','0.00','請假','','',''],
     ['店乙','10月10日','星期六','醫師A','午1診','12:30','15:00','12:30','15:00','2:30','0.83','','','','']],
   rates:[['醫師','生效日','品項分類','抽成%'],['醫師A','2026-04-01','微整形','0.22'],['醫師A','2026-04-01','電音波','0.22'],['醫師A','2026-10-01','微整形','0.20']],
   bref:[['推薦醫師','店名','日期','分類','套組','售價'],['王小明','星和台北診所','2026-10-10','實體商品','面膜','3000']],
   docs:[['醫師','合約別','節金','生效日','推薦%'],['醫師A','新約','5000','2026-01-01','5'],['醫師B','舊約','6000','2025-01-01','5'],['醫師B','新約','6000','2026-04-01','5']],
-  cost:[['類別','分組','項次','品項名稱','制度','型態','值','生效日'],['電波','A','','RF400','舊制','%','50','2025-01-01'],['電波','A','','RF400','新制','%','35','2026-01-01'],['音波','B','','HIFU音波3代1條(以100條計算)','','%','30','2026-01-01'],['臉雕','','1','mint 神力拉提 長線1條','新制','%','15','2026-01-01']],
-  zprice:[['品項名稱','訂單備註包含','免單原因','計算價格','對應財務分類','生效日','說明'],['皮秒雷射','','現行優惠贈送','2200','雷射','2026-01-01','標準價'],['保養品','','','800','不計','2026-01-01','標準價：分類「不計」＝贈送不算操作費'],['皮秒雷射','','','2400','雷射','2026-11-01','標準價調價：加一列新的生效日'],['皮秒雷射','買POT送','','2000','','','特例：品項＋備註'],['','展場預購、週年慶','','3000','','','特例：備註含任一個字，任何品項'],['皮秒雷射','','員工福利、補償','1500','','2026-01-01','特例：品項＋特殊免單原因']]
+  cost:[['類別','分組','項次','品項名稱','別名','整類套用','制度','型態','值','生效日','說明'],['電音波','A','','RF400','','','舊制','%','50','2025-01-01',''],['電音波','A','','RF400','','','新制','%','35','2026-01-01',''],['電音波','B','','URA極線音波1條','URA音波1條','','','%','30','2026-01-01','領健寫法不同，用別名對上'],['手術','臉雕','1','mint 神力拉提 長線1條','','','新制','%','15','2026-01-01',''],['','','','','','微整形','','%','20','2026-10-01','整個分類沒有個別設定的品項都用 20%'],['增肌減脂','','','CM slim 增肌減脂','','','','%','0','2026-10-01','指定這個品項算在增肌減脂']],
+  zprice:[['品項名稱','別名','訂單備註包含','營銷名稱包含','免單原因','計算價格','對應財務分類','生效日','說明'],['皮秒','PICO極速皮秒 全臉 (單)','','','現行優惠贈送','2200','雷射','2026-01-01','標準價；每 1 個執行數量 2200'],['皮秒','PICO極速皮秒 全臉 (單)','','','現行優惠贈送','2400','雷射','2026-11-01','調價：加一列新的生效日'],['保養品','','','','','800','不計','2026-01-01','分類「不計」＝贈送不算操作費'],['','','主管同意','','','0','','','特例：備註有這幾個字，任何品項都算 0'],['','','','生日禮','','0','','','特例：營銷名稱有這幾個字就算 0'],['皮秒','PICO極速皮秒 全臉 (單)','','','員工福利、補償','1500','','2026-01-01','特例：品項＋特殊免單原因']]
 };
 /* v0.5.0：範本表頭說明（Excel 表頭儲存格的註解＋「填寫說明」工作表） */
 const TEMPLATE_NOTES = {
   docs:{醫師:['必填','醫師姓名或代碼，要和劃扣明細「執行醫生」、班表「醫師」寫法一致','醫師A'],合約別:['必填','填「新約」或「舊約」','新約'],節金:['必填','每節金額，填數字','5000'],生效日:['選填','這個合約從哪天開始。轉約時同一位醫師填兩列，各填自己的生效日','2026-04-01'],'推薦%':['選填','推薦獎金 %，填 5 代表 5%','5']},
   rates:{醫師:['必填','要和「醫師設定」的醫師寫法一致','醫師A'],生效日:['必填','這個 % 從哪天起算；調 % 時加一列新的生效日，舊的列不要刪','2026-04-01'],品項分類:['必填','要和領健劃扣明細的「品項分類」一致','微整形'],'抽成%':['必填','0.22 或 22 都代表 22%','0.22']},
-  cost:{類別:['選填','電波、音波、臉雕、鼻雕，只用來分類篩選','電波'],分組:['選填','例：A、B','A'],項次:['選填','排序用','1'],品項名稱:['必填','要和領健「項目名稱」完全一樣，空格也要一樣','RF400'],制度:['選填','新制／舊制；空白＝通用（新舊約都用）。系統依醫師當天的合約別取值','新制'],型態:['必填','「%」或「金額」','%'],值:['必填','型態是 % 時填 35 代表 35%；金額時填單位成本','35'],生效日:['選填（建議填）','這個成本率從哪天起算；空白＝一直有效。調價時加一列新的生效日','2026-01-01']},
-  zprice:{品項名稱:['標準價必填','要和領健「項目名稱」一致。特例可空白＝任何品項；多個品項用「、」分隔','皮秒雷射'],訂單備註包含:['選填','有填就是特例：訂單備註含這些字時用這列金額。多個字用「、」分隔＝任一個出現即可','買POT送'],免單原因:['選填','空白或「現行優惠贈送」＝標準價；填其他原因＝特例。多個原因用「、」分隔','員工福利'],計算價格:['必填','0 元單用來算操作費的金額，填數字','2200'],對應財務分類:['選填','標準價用：填「不計」＝贈送不算操作費；其他照財務分類填','雷射'],生效日:['選填','從哪天起用這個價格；空白＝一直有效。調價時加一列新的生效日','2026-01-01'],說明:['選填','給人看的備註，不影響計算','標準價']},
-  sched:{診所:['必填','店名','店甲'],日期:['必填','10月2日 或 2026/10/02','10月2日'],星期:['選填','不影響計算','星期五'],醫師:['必填','要和「醫師設定」寫法一致','醫師A'],診次:['選填','例：午1診、晚診','午1診'],起:['必填','排班開始時間','13:00'],迄:['必填','排班結束時間','15:00'],上診時間:['選填','實際上診；空白且備註寫請假、休診＝不計節','13:00'],離診時間:['選填','實際離診','15:00'],時數:['選填','只拿來和系統計算比對','2:00'],節次:['選填','只拿來和系統計算比對','0.67'],備註1:['選填','請假、休診、代診、提早下診時間等','請假'],備註2:['選填','同備註1',''],備註3:['選填','同備註1',''],備註4:['選填','同備註1','']},
+  cost:{類別:['選填','財務分類，要和「抽成設定」的品項分類一樣（例：電音波、微整形、手術、增肌減脂）。填了會把這個品項改算到這個分類','電音波'],分組:['選填','只給人看，例：A、臉雕','A'],項次:['選填','排序用','1'],品項名稱:['必填（整類列免填）','要和領健「項目名稱」完全一樣，空格也要一樣','RF400'],別名:['選填','領健寫法不同時，把領健的項目名稱填這裡，多個用「、」分隔','URA音波1條'],整類套用:['選填','填財務分類（例：微整形），這列成本套用到整個分類裡沒有個別設定的品項；這時品項名稱留空','微整形'],制度:['選填','新制／舊制；空白＝通用（新舊約都用）。系統依醫師當天的合約別取值','新制'],型態:['必填','「%」或「金額」','%'],值:['必填','數字。型態是 % 時填 35 代表 35%；金額時填單位成本','35'],生效日:['選填（建議填）','日期格式 2026-01-01。這個成本率從哪天起算；空白＝一直有效。調價時加一列新的生效日','2026-01-01'],說明:['選填','給人看，不影響計算','']},
+  zprice:{品項名稱:['標準價必填','要和領健「項目名稱」或「營銷名稱」一致；特例可空白＝任何品項；多個品項用「、」分隔','皮秒'],別名:['選填','領健寫法不同時填這裡，多個用「、」分隔','PICO極速皮秒 全臉 (單)'],訂單備註包含:['選填','有填就是特例：訂單備註含這些字才用這列。不要把免單原因填在這裡','主管同意'],營銷名稱包含:['選填','有填就是特例：營銷名稱含這些字才用這列','生日禮'],免單原因:['選填','空白或「現行優惠贈送」＝標準價；填其他原因＝特例。多個原因用「、」分隔','現行優惠贈送'],計算價格:['必填','數字，每 1 個執行數量的價格；系統會乘上執行數量','2200'],對應財務分類:['選填','填「不計」＝贈送不算操作費；其他照財務分類填','雷射'],生效日:['選填','日期格式 2026-01-01。從哪天起用這個價格；空白＝一直有效。調價時加一列新的生效日','2026-01-01'],說明:['選填','給人看的備註，不影響計算','標準價']},
+  sched:{診所:['必填','店名','店甲'],日期:['必填','日期格式 2026-10-02（舊寫法 10月2日 也看得懂）','2026-10-02'],星期:['選填','不影響計算','星期五'],醫師:['必填','要和「醫師設定」寫法一致','醫師A'],診次:['選填','例：午1診、晚診','午1診'],起:['必填','時間格式 13:00','13:00'],迄:['必填','時間格式 15:00','15:00'],上診時間:['選填','實際上診；空白且備註寫請假、休診＝不計節','13:00'],離診時間:['選填','實際離診','15:00'],時數:['選填','只拿來和系統計算比對','2:00'],節次:['選填','只拿來和系統計算比對','0.67'],備註1:['選填','請假、休診、代診、提早下診時間等','請假'],備註2:['選填','同備註1',''],備註3:['選填','同備註1',''],備註4:['選填','同備註1','']},
   bref:{推薦醫師:['必填','要和「醫師設定」寫法一致','醫師A'],店名:['選填','','店甲'],日期:['必填','2026-10-10','2026-10-10'],分類:['必填','PLT／SCE-USC／實體商品／療程','實體商品'],套組:['選填','品項或套組名稱','面膜'],售價:['必填','填數字','3000']},
 };
+const TPL_DATE=/日期|生效日/, TPL_TIME=/^(起|迄|上診時間|離診時間)$/, TPL_NUM=/^(節金|計算價格|售價|節次)$/, TPL_PCT=/^抽成%$/;
+function tplVal(hd,v){ const x=String(v??''); if(!x) return '';
+  if(TPL_DATE.test(hd)&&/^\d{4}-\d{2}-\d{2}$/.test(x)){ const [y,m,d]=x.split('-').map(Number); return {t:'n',v:(Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/86400000,z:'yyyy-mm-dd'}; }
+  if(TPL_TIME.test(hd)&&/^\d{1,2}:\d{2}$/.test(x)){ const [h,m]=x.split(':').map(Number); return {t:'n',v:(h*60+m)/1440,z:'hh:mm'}; }
+  if((TPL_NUM.test(hd)||TPL_PCT.test(hd))&&/^-?\d+(\.\d+)?$/.test(x)) return Number(x);
+  return x; }
+// 範本格子先設好格式（日期 yyyy-mm-dd、時間 hh:mm、% 0%、數字 #,##0）：使用者打字時 Excel 會照格式存
+function tplFormat(ws,head,r1,r2){ head.forEach((hd,c)=>{ const z=TPL_DATE.test(hd)?'yyyy-mm-dd':TPL_TIME.test(hd)?'hh:mm':TPL_PCT.test(hd)?'0%':TPL_NUM.test(hd)?(hd==='節次'?'0.00':'#,##0'):null; if(!z) return;
+  for(let r=r1;r<r2;r++){ const ref=XLSX.utils.encode_cell({r,c}); const cell=ws[ref];
+    if(cell&&typeof cell.v==='object'&&cell.v&&cell.v.t){ ws[ref]=cell.v; continue; }
+    if(cell){ if(cell.t==='n'||cell.t==='d') cell.z=z; } else ws[ref]={t:'z',z}; }
+  const rg=XLSX.utils.decode_range(ws['!ref']); if(rg.e.r<r2-1){ rg.e.r=r2-1; ws['!ref']=XLSX.utils.encode_range(rg); } }); }
 function noteSheetFor(type){
   const head=TEMPLATES[type][0], nt=TEMPLATE_NOTES[type]||{};
-  const ws=XLSX.utils.aoa_to_sheet(TEMPLATES[type]);
+  // v0.6.2：範例列不放在要匯入的工作表（之前範例常被一起匯入），改放「填寫說明」；日期、數字、時間用真正的 Excel 格式
+  const ws=XLSX.utils.aoa_to_sheet([head]); tplFormat(ws,head,1,200);
   head.forEach((hd,i)=>{ const n=nt[hd]; if(!n) return; const ref=XLSX.utils.encode_cell({r:0,c:i}); if(!ws[ref]) return; ws[ref].c=[{a:'Dr_Bonus',t:`【${n[0]}】${n[1]}${n[2]?`\n例：${n[2]}`:''}`}]; ws[ref].c.hidden=true; });
   ws['!cols']=head.map(hd=>({wch:Math.max(10,String(hd).length*2+4)}));
   const guide=[['欄位','必填／選填','怎麼填','範例']].concat(head.map(hd=>{ const n=nt[hd]||['選填','','']; return [hd,n[0],n[1],n[2]]; }));
-  guide.push([],['說明','','把滑鼠移到範本工作表的表頭，也會顯示這裡的說明。匯入時系統只讀範本工作表，這張說明不會被匯入。','']);
-  const g=XLSX.utils.aoa_to_sheet(guide); g['!cols']=[{wch:16},{wch:14},{wch:70},{wch:18}];
+  guide.push([],['範例（照這個格式填到第一張工作表；這張不會被匯入）'],head,...TEMPLATES[type].slice(1).map(r=>r.map((v,i)=>tplVal(head[i],v)))); guide.push([],['說明','','把滑鼠移到範本工作表的表頭，也會顯示這裡的說明。匯入時系統只讀範本工作表，這張說明不會被匯入。','']);
+  const g=XLSX.utils.aoa_to_sheet(guide); const r0=guide.length-TEMPLATES[type].length+1; tplFormat(g,head,r0,guide.length); g['!cols']=[{wch:16},{wch:14},{wch:70},{wch:18}];
   return {ws,g};
 }
 state.imp = {};
 const strOf = v => v==null?'':String(v).trim();
+// v0.6.2：門店名稱對照（領健常寫「中壢星和診所」，組織架構寫「星和中壢診所」）
+const normStore = v => strOf(v).replace(/[\s　]+/g,'').replace(/（/g,'(').replace(/）/g,')');
+const storeByAlias = (t,x) => { const n=normStore(x); const u=ORG_UNITS.find(u=>u.tenant===t&&u.kind==='店'&&(normStore(u.name)===n||(u.alias||[]).some(a=>normStore(a)===n))); return u?u.name:null; };
+function canonStore(v){ const x=strOf(v); if(!x) return x; const known=[...new Set([...orgStores(state.tenant),...STORES])]; if(known.includes(x)) return x;
+  const ua=storeByAlias(state.tenant,x); if(ua) return ua;
+  const m1=x.match(/^(.+?)星和診所$/); if(m1&&known.includes('星和'+m1[1]+'診所')) return '星和'+m1[1]+'診所';
+  const m2=x.match(/^星和(.+?)診所$/); if(m2&&known.includes(m2[1]+'星和診所')) return m2[1]+'星和診所';
+  return x; }
 const numOf = v => { if(v==null||v==='') return 0; const n=Number(String(v).replace(/,/g,'')); return isNaN(n)?0:n; };
 function dtOf(v){
   const p2=n=>String(n).padStart(2,'0');
@@ -2896,10 +2978,11 @@ function ensureDoctor(name){
     versions:[{v:'v0',from:'2000-01-01',by:'匯入',approver:'—',note:'〔預設〕未匯入醫師設定，使用預設節金與 %'}]});
   return id;
 }
-function ensureItem(name, cat){
+function ensureItem(name, cat, auth){
   if(!name) return '';
   if(!itemByCode[name]){ const it={code:name,name,alias:[],l1:cat||'未分類',l2:'',brand:'',assumed:true,...DEFAULT_ITEM_RULE(cat||''),referral:true}; ITEMS.push(it); itemByCode[name]=it; }
-  else if(cat){ const it=itemByCode[name]; if(it.assumed&&it.l1==='未分類'){ Object.assign(it,DEFAULT_ITEM_RULE(cat),{l1:cat}); } } // v0.5.0：先匯入設定（成本表等）建立的品項，等劃扣明細帶入財務分類時補上
+  else if(cat){ const it=itemByCode[name]; if(it.assumed&&it.l1!==cat&&(it.l1==='未分類'||auth==='cost'||(auth===true&&it.catSrc!=='cost'))){ Object.assign(it,DEFAULT_ITEM_RULE(cat),{l1:cat}); } }
+  if(auth==='cost'&&cat&&itemByCode[name].assumed) itemByCode[name].catSrc='cost'; // v0.6.2：成本表「類別」填財務分類時優先（例：領健把 CM slim 放雷射，財務算增肌減脂） // v0.6.2：劃扣明細的品項分類（auth）優先於計價表手填的分類 // v0.5.0：先匯入設定（成本表等）建立的品項，等劃扣明細帶入財務分類時補上
   return name;
 }
 /* 匯入後把計算期間設成資料最多的月份（班表、操作明細） */
@@ -2929,10 +3012,10 @@ function applyImport(type){
   const R=d.rows; let n=0;
   if(type==='op'){
     const badAt=[]; LINES = R.map((r,i)=>{ const at=dtOf(r['執行日期']); if(!at){ badAt.push(strOf(r['執行日期'])||'（空白）'); return null; } n++;
-      const item=ensureItem(strOf(r['項目名稱']), strOf(r['品項分類'])); const doc=ensureDoctor(strOf(r['執行醫生']));
+      const item=ensureItem(strOf(r['項目名稱']), strOf(r['品項分類']), true); const doc=ensureDoctor(strOf(r['執行醫生']));
       const has=k=>k in r; const qty=numOf(r['執行數量']);
       return {id:'X'+i, line:strOf(r['執行編號']), order:strOf(r['訂單號']), member:strOf(r['會員號']), cust:strOf(r['姓名']), doctor:doc,
-        store:strOf(r['執行門店'])||strOf(r['開單門店']), orderStore:strOf(r['開單門店']), at, item, qty,
+        store:canonStore(strOf(r['執行門店'])||strOf(r['開單門店'])), orderStore:canonStore(r['開單門店']), at, item, qty,
         cash:numOf(r['現款支付']), stored:has('儲值金匯總')?numOf(r['儲值金匯總']):0, bonus:has('增值金匯總')?numOf(r['增值金匯總']):0,
         remark:strOf(r['訂單備註']), free:strOf(r['免單原因']), note:strOf(r['執行內容']), campaign:strOf(r['營銷名稱']),
         reversal: strOf(r['業務類型']).includes('撤回')||qty<0, installment:numOf(r['分期手續費'])};
@@ -2942,7 +3025,7 @@ function applyImport(type){
   if(type==='ref'){
     REF_ORDERS = R.map((r,i)=>{ const doc=ensureDoctor(strOf(r['分診醫生'])); if(!doc) return null; n++;
       const item=ensureItem(strOf(r['項目'])||strOf(r['營銷名稱']), strOf(r['收入主體'])); itemByCode[item].referral=true;
-      return {id:'RF'+i, source:strOf(r['來源'])||'領健', order:strOf(r['訂單號']), member:strOf(r['會員號']), cust:strOf(r['顧客姓名']), referrer:doc, store:strOf(r['收銀門店']), at:dtOf(r['開單日期']).slice(0,10), item, amount:numOf(r['現款支付'])};
+      return {id:'RF'+i, source:strOf(r['來源'])||'領健', order:strOf(r['訂單號']), member:strOf(r['會員號']), cust:strOf(r['顧客姓名']), referrer:doc, store:canonStore(r['收銀門店']), at:dtOf(r['開單日期']).slice(0,10), item, amount:numOf(r['現款支付'])};
     }).filter(Boolean);
   }
   if(type==='sched'){
@@ -2950,7 +3033,7 @@ function applyImport(type){
     const slotCfg={sessionSlots:{default:SESSIONS.map(x=>({id:x.code,start:x.start,end:x.end})),byStore:{}}};
     const badD=[]; SCHEDULE = R.map((r,i)=>{ const doc=ensureDoctor(strOf(r['醫師'])); const date=dtOf(r['日期']).slice(0,10); if(!date&&doc) badD.push(strOf(r['日期'])||'（空白）');
       const st=timeOf(r['起']??r['開始']), en=timeOf(r['迄']??r['結束']); if(!doc||!date||!st||!en) return null; n++;
-      const store=strOf(r['診所'])||strOf(r['店別']); if(store&&!STORES.includes(store)) STORES.push(store);
+      const store=canonStore(strOf(r['診所'])||strOf(r['店別'])); if(store&&!STORES.includes(store)) STORES.push(store);
       const ds=strOf(r['診次']).replace(/\s/g,''); const code = ds ? (ds.endsWith('診')?ds:ds+'診') : (DRB_ENGINE.util.slotOf(slotCfg, store, st) || SESSIONS[0].code);
       const rm=['備註1','備註2','備註3','備註4','備註'].map(k=>strOf(r[k])).filter(Boolean).join(' ');
       const inn=timeOf(r['上診時間']??r['上班打卡'])||null, out=timeOf(r['離診時間']??r['下班打卡'])||null;
@@ -2977,7 +3060,14 @@ function applyImport(type){
     if(ignored.size) importNote.push(`醫師設定的 % 欄（${[...ignored].join('、')}）已略過，% 請改用「抽成設定」匯入`);
     if(docFeeWarn.length) importNote.push(`有 ${docFeeWarn.length} 位醫師各段合約的節金不同，目前以最新一段為準`);
   }
-  if(type==='cost'){ COSTS = R.map(r=>{ const it=strOf(r['品項名稱']||r['操作項目']); if(!it) return null; n++; return {item:ensureItem(it),l1:strOf(r['類別']),grp:strOf(r['分組']),seq:strOf(r['項次']),scheme:schemeOf(r['制度']),type:strOf(r['型態']).includes('%')?'pct':'amt',value:numOf(r['值']),ver:'匯入',from:dtOf(r['生效日']).slice(0,10)}; }).filter(Boolean);
+  if(type==='cost'){ const badCostD=[], badCat=new Set(); const finCats=new Set([...DOCTORS.flatMap(d=>d.rates.filter(x=>x.level==='大類').map(x=>x.key)),...(CFG.nomaxCats||[]),...ITEMS.filter(i=>!i.assumed).map(i=>i.l1)].filter(Boolean)); COSTS = R.map(r=>{ const it=strOf(r['品項名稱']||r['操作項目']); const whole=strOf(r['整類套用']||r['整類套用（財務分類）']);
+      if(!it&&!whole) return null; n++; const fd=dtOf(r['生效日']).slice(0,10); if(strOf(r['生效日'])&&!fd) badCostD.push(strOf(r['生效日']));
+      const alias=strOf(r['別名']).split(/[、,|]/).map(x=>x.trim()).filter(Boolean);
+      const l1c=strOf(r['類別']); if(it&&l1c&&!finCats.has(l1c)) badCat.add(l1c);
+      return {item: it? ensureItem(it, finCats.has(l1c)?l1c:'', finCats.has(l1c)?'cost':false) : CAT_COST_PREFIX+whole, cat: it?'':whole, alias, l1:strOf(r['類別'])||(it?'':whole),grp:strOf(r['分組']),seq:strOf(r['項次']),scheme:schemeOf(r['制度']),type:strOf(r['型態']).includes('%')?'pct':'amt',value:numOf(r['值']),ver:'匯入',from:fd}; }).filter(Boolean);
+    if(badCat.size) importNote.push(`「類別」有 ${badCat.size} 種不是抽成設定裡的財務分類（${[...badCat].slice(0,5).join('、')}），這些列不會改品項分類，仍以劃扣明細的品項分類為準`);
+    if(badCostD.length) importNote.push(`有 ${badCostD.length} 列成本「生效日」看不懂，當成沒填（例：${[...new Set(badCostD)].slice(0,3).join('、')}）`);
+    const nAl=COSTS.reduce((a,c)=>a+(c.alias||[]).length,0), nWh=COSTS.filter(isCatCost).length; if(nAl||nWh) importNote.push(`別名 ${nAl} 個、整類成本 ${nWh} 列`);
     const k=c=>[c.item,c.scheme,c.from].join('|'), seen={}, dup=[]; COSTS.forEach(c=>{ if(seen[k(c)]) dup.push(c.item); seen[k(c)]=1; });
     if(dup.length){ const last={}; COSTS.forEach((c,i)=>last[k(c)]=i); COSTS=COSTS.filter((c,i)=>last[k(c)]===i); }
     if(dup.length) importNote.push(`有 ${dup.length} 列品項、制度、生效日完全重複（${[...new Set(dup)].slice(0,5).join('、')}），會以後面那列為準`);
@@ -2994,11 +3084,12 @@ function applyImport(type){
       return {id:'BR'+i, source:'美療推薦', order:'BR'+i, member:'—', cust:'—', referrer:doc, store:strOf(r['店名']), at:dtOf(r['日期']).slice(0,10), item, amount:numOf(r['售價'])}; }).filter(Boolean);
     REF_ORDERS = REF_ORDERS.filter(o=>o.source!=='美療推薦').concat(add); }
   if(type==='zprice'){ const gifts=[], zeros=[]; let nStd=0, nSp=0;
-    R.forEach(r=>{ const it=strOf(r['品項名稱']||r['項目名稱']), rm=strOf(r['訂單備註包含']), fr=strOf(r['免單原因']); if(!it&&!rm&&!fr) return;
+    R.forEach(r=>{ const it=strOf(r['品項名稱']||r['項目名稱']), rm=strOf(r['訂單備註包含']), fr=strOf(r['免單原因']), cp=strOf(r['營銷名稱包含']); if(!it&&!rm&&!fr&&!cp) return;
       const price=numOf(r['計算價格']!==undefined&&strOf(r['計算價格'])!==''?r['計算價格']:r['對照金額']), cat=strOf(r['對應財務分類']), from=dtOf(r['生效日']).slice(0,10), note=strOf(r['說明']);
-      const frs=zAlts(fr), std=it&&!rm&&!zAlts(it).slice(1).length&&frs.every(x=>(FREE_ROUTE.find(f=>f.reason===x)||{}).route==='map'); n++;
-      if(std){ nStd++; gifts.push({item:ensureItem(it,cat&&cat!=='不計'?cat:''),price,cat,from:from||'2000-01-01',note}); }
-      else { nSp++; zeros.push({item:zAlts(it).map(x=>ensureItem(x)).join('、'),remark:rm,free:fr,amount:price,from,note}); } });
+      const alias=zAlts(r['別名']);
+      const frs=zAlts(fr), std=it&&!rm&&!cp&&!zAlts(it).slice(1).length&&frs.every(x=>(FREE_ROUTE.find(f=>f.reason===x)||{}).route==='map'); n++;
+      if(std){ nStd++; gifts.push({item:ensureItem(it,cat&&cat!=='不計'?cat:''),alias,price,cat,from:from||'2000-01-01',note}); }
+      else { nSp++; zeros.push({item:zAlts(it).map(x=>ensureItem(x)).join('、'),remark:rm,camp:cp,free:fr,amount:price,from,note}); } });
     GIFT_TABLE=gifts; ZERO_MAP=zeros; importNote.push(`標準價 ${nStd} 列、特例 ${nSp} 列`);
     const dup={}; gifts.forEach(g=>{ const k=g.item+'|'+g.from; dup[k]=(dup[k]||0)+1; }); const dk=Object.keys(dup).filter(k=>dup[k]>1);
     if(dk.length) importNote.push(`標準價有 ${dk.length} 組品項＋生效日重複（${dk.slice(0,3).map(k=>k.replace('|','／')).join('、')}），計算時取後面那列`); }
