@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Dr_Bonus 醫師獎佣計算系統｜互動原型 v0.6.2</title>
+<title>Dr_Bonus 醫師獎佣計算系統｜互動原型 v0.6.3</title>
 <!--
 ================================================================================
  給 RD 的開發說明（Developer Handoff Notes）
@@ -124,6 +124,15 @@ if(window.tailwind) tailwind.config = { theme: { extend: {
   textarea.f{height:70px;padding:6px 8px}
   input.f:focus,select.f:focus,textarea.f:focus{outline:2px solid #A98369;background:#EEE6E1}
   .chain td{height:32px}
+  table.tbl td.num,table.tbl th.num{white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
+  .dtabs{position:sticky;top:-16px;z-index:5;margin:-16px -16px 12px;padding:10px 16px 0;background:#FCFCFC;border-bottom:1px solid #E3DDD7;display:flex;gap:2px;overflow-x:auto}
+  .dtab{white-space:nowrap;padding:6px 12px 8px;font-size:13px;color:#666;border-bottom:2px solid transparent;cursor:pointer}
+  .dtab b{font-weight:400;font-size:11px;color:#999;margin-left:4px}
+  .dtab.on{color:#604C3F;font-weight:600;border-bottom-color:#876954}
+  .mx td,.mx th{white-space:nowrap}
+  .mx td:first-child{white-space:normal;min-width:220px}
+  .mx td.lk{cursor:pointer;color:#604C3F}
+  .mx td.lk:hover{background:#EEE6E1}
   .rd{background:#FAFAFA;border:1px dashed #A98369;border-radius:6px;padding:8px 10px;color:#4D3D32;font-size:12px}
   /* ===== 多裝置（RWD）：桌機 ≥1024、平板 640–1023、手機 <640 ===== */
   .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
@@ -250,7 +259,7 @@ if(window.tailwind) tailwind.config = { theme: { extend: {
   </div>
   <nav id="nav" class="p-2 space-y-0.5 overflow-auto flex-1"></nav>
   <button id="sideToggle" class="navi mx-2 mb-1 border-t border-line" onclick="toggleCollapse()" title="收合選單"><i data-lucide="panel-left-close" class="w-4 h-4 shrink-0"></i><span class="nav-label flex-1 text-left">收合選單</span></button>
-  <div class="side-foot p-3 border-t border-line text-[11px] text-ink2 leading-4">示範資料皆為虛構<br>原型 v0.6.2・依據 DRB-PRD-v0.2／DRB-SPEC-001 v0.4</div>
+  <div class="side-foot p-3 border-t border-line text-[11px] text-ink2 leading-4">示範資料皆為虛構<br>原型 v0.6.3・依據 DRB-PRD-v0.2／DRB-SPEC-001 v0.4</div>
 </aside>
 
 <!-- ============ 主區 ============ -->
@@ -1341,12 +1350,12 @@ const HELP = {
 const VERSIONS = {
   params:[{v:'0.1',date:'2026-12-11',change:'新增計算參數頁：★ 暫定值（節次進位、扣時方式、A/B/C 矩陣、舊制申報拆分、計算範圍）可調並即時重算',sow:'決定紀錄 Q1、Q12、Q13、Q15'}],
   tenants:[{v:'0.2',date:'2026-12-11',change:'租戶清單與組織架構連動；組織與租戶都可編輯'},{v:'0.1',date:'2026-12-11',change:'新增租戶與組織頁：多租戶隔離、直營組織固定寫入、加盟與其他診所模擬資料、新增租戶、組織樹維護、未對應店名'}],
-  _all:[{v:'0.6.2',date:'2026-12-11',change:'模擬租戶改成虛擬的 A公司（加盟：A-01、A-02 診所）和 B公司（其他診所：B-01、B-02 診所）。組織的門店可設別名（例：林口星和診所＝星和林口診所），匯入訂單、班表、推薦費時自動對回正式名稱；預設林口、板橋、中壢、士林四家；門店改名時舊名自動成為別名。對照財務 10 月結果修正：推薦費比例改用醫師自己的「○○-推」抽成（例：瘦瘦筆-推、各式點滴-推，可在計算參數設定對應）；當天這家店沒排班的劃扣，歸到同店最近的前一診（沒有就後一診），可跨日；贈送計價改成每單位價格 × 執行數量，並可用別名、營銷名稱（例：生日禮）比對；成本表「類別」當財務分類，可用「整類套用」設定整個分類的成本；算業績不含增值金；品項名稱前面的【…】標籤比對時忽略。匯入範本：日期、時間、金額欄先設好格式，範例搬到「填寫說明」工作表（不會被匯入）。修正 10 月資料被算成 11 月：匯入日期多認得民國年（115/10/05）、月/日/年、2026.10.05、20261005、沒寫年份的 10/5，看不懂的日期會列出筆數和例子，不再默默略過；匯入後資料跨月會提示各月筆數；還原示範資料時計算期間沒有跟著還原的問題已修正；首頁月趨勢改為依計算期間往前推 3 個月；左側選單分成獎金計算結果、簽核與發放、計算設定、系統管理；品項大類、小類、廠牌改到計算參數「品項分類設定」統一維護，品項主檔只能下拉選，對不上的標紅並可一鍵加入；打開網頁預設角色為系統管理員；系統管理員（原型展示用）預設可看全部租戶、機敏欄位不遮罩，上方可一鍵改為遮罩，正式系統要關閉；每日試算的店別、醫師改成可打字搜尋、可多選的下拉選單（店別依區分組，可全選目前清單、一鍵清除），儀表板明細會帶入多選條件；選中的醫師膠囊改白字；開著「空資料展示」時頁面上方會提示並可一鍵關閉，匯入資料後自動關閉；工具列 1600px 以下收起功能版本文字。所有表格改為可換行、欄寬自動分配，不再出現左右捲軸；1440 寬螢幕工具列維持一行。直營組織改為星和聯合診所與 14 家診所名稱；租戶名稱和組織最上層公司分開；上方工具列不再擠成直排，平板與手機自動換行。租戶與組織：點租戶清單一列，右邊組織架構跟著換；組織可改名、改層級、搬到別的區、刪除（直營組織改為預設值）；租戶可編輯名稱、類型、總部管理權、計算規則、說明，也可刪除；租戶清單不再左右捲動'},{v:'0.6.1',date:'2026-12-11',change:'資料匯入：預覽可「取消」、已匯入可「清除」；上方加「取消全部預覽」「清除全部匯入」'},{v:'0.6.0',date:'2026-12-11',change:'改成多租戶：上方可切換租戶；直營組織（醫美銷售處、銷售一～三區、14 家美學院）固定寫入；新增「租戶與組織」頁與加盟店、其他診所的模擬資料；示範店名改成美學院'},{v:'0.5.0',date:'2026-12-11',change:'資料匯入改成依編號順序（1～4 設定、5～8 每月資料）；「贈送療程價格表」和「0 元特例規則」合併成「贈送與 0 元計價表」，系統自動分標準價與特例，特例也可設生效日；匯入範本表頭加註解，並附「填寫說明」工作表'},{v:'0.4.9',date:'2026-12-11',change:'成本表依制度（新制／舊制／通用）× 生效日取值，可看生效中、未生效、已被取代；加上成本檢核：匯入成本對不上、成本表缺漏、品項不在成本表會列入計算例外提醒'},{v:'0.4.8',date:'2026-12-11',change:'成本表加上類別、分組、項次，可依類別篩選；匯入與範本同步加上這三欄和生效日'},{v:'0.4.7',date:'2026-12-11',change:'0 元特例規則匯入加上檢查：只填品項、沒有備註或特殊免單原因的列會提示改放贈送療程價格表；範本改成只示範例外'},{v:'0.4.6',date:'2026-12-11',change:'醫師收據：可勾選多位醫師整批列印（一位一頁），收據字型改標楷體'},{v:'0.4.5',date:'2026-12-11',change:'醫師設定與抽成設定分工：% 只在抽成設定維護；醫師設定只收合約別、節金、合約生效日、推薦%，同一醫師可填多列記錄轉約',sow:'—'},{v:'0.4.4',date:'2026-12-11',change:'新增「醫師收據」頁籤：每月每位醫師一張收據，依診所別統計，可列印、匯出彙總；0 元特例規則一格可填多個值（「、」分隔，任一個符合即可）',sow:'—'},{v:'0.4.3',date:'2026-12-11',change:'資料匯入頁：說明文字與欄位自動換行、固定欄寬，不再出現左右捲軸',sow:'—'},{v:'0.4.2',date:'2026-12-11',change:'醫師班表匯入改用現行班表格式（診所、日期 10月2日、診次、起迄、上診／離診、時數、節次、備註1～4）；休診視同請假；Excel 時數與系統不同時列例外；匯入後計算期間跟著資料月份',sow:'—'},{v:'0.4.1',date:'2026-12-11',change:'左側選單可收合／展開（桌機）：收合後只顯示圖示，滑鼠停留顯示功能名稱，待處理數字留在圖示右上角',sow:'—'},{v:'0.4',date:'2026-12-11',change:'計算規則改依 2026/10 薪獎 Excel 與決定紀錄：4 個統一診次、節次＝時數 ÷ 3、抽成依醫師 × 分類 × 生效日、0 元贈送查價格表、整外按日加總、發放主體與代扣試算、達成率；新增計算參數頁與去識別模擬資料',sow:'PRD v0.2'},{v:'0.3.5',date:'2026-12-09',change:'上方新增「計算期間」每月下拉；所有清單表格可點欄位標題排序、每欄條件篩選（數字可 >、<、區間，日期可單日或起訖）；每日試算與儀表板明細可依日期（by day）查詢；每日試算、醫師獎金明細、月結統計卡可點擊看明細',sow:'DRB-PRD-v0.1'},{v:'0.3.4',date:'2026-12-09',change:'簽核流程改為每條獨立編輯（右側視窗）、獨立送簽，新增流程按鈕移到外面；啟用中流程的單據類型衝突檢查（含簽核中的流程，送簽、啟用、核可時都檢查）；側邊視窗加「展開全螢幕」按鈕',sow:'DRB-PRD-v0.1'},{v:'0.3.3',date:'2026-12-09',change:'0 元對照可用「品項／訂單備註包含／免單原因」組合條件；新增簽核流程設定（新增、編輯關卡、金額門檻加簽、停用、送簽），簽核單依流程逐關核可',sow:'DRB-PRD-v0.1'},{v:'0.3.2',date:'2026-12-09',change:'系統管理員（示範）擁有全部畫面與動作；資料匯入每個資料來源加「匯入後設定／編輯」按鈕，直接跳到對應頁面並開啟表格編輯（醫師設定、成本表、0 元對照）或明細（劃扣、推薦費、班表節次）',sow:'DRB-PRD-v0.1'},{v:'0.3.1',date:'2026-12-09',change:'專案改名 Dr_Bonus（醫師獎佣計算系統），文件改用 DRB 編號（DRB-PRD-v0.1、DRB-SPEC-001）；空資料展示改為全部清空（含首頁儀表板、統計卡、待辦數字、系統管理頁）',sow:'DRB-PRD-v0.1'},{v:'0.3',date:'2026-12-09',change:'每個角色首頁都有儀表板（醫師只看本人、主管只看管轄店）；儀表板併入首頁；左上改公司 LOGO；帳號新增管轄店（可多選），主管只看管轄門店資料；設定類（醫師、%、品項、成本、0 元對照、關鍵字、免單分流、權限、帳號）皆可下載範本、匯入 Excel、在表格中逐欄修改後試算、送簽；儀表板可點擊彈出明細並條件查詢；每日試算新增劃扣明細查詢；所有下載產出真實 Excel；抽屜不再被表頭蓋住；新增「醫師獎金明細」（個別醫師完整計算）；新增系統管理：帳號管理、角色與權限矩陣、資料遮蔽設定（皆送簽＋版控）；ESC 可關閉抽屜、對話框與側欄',sow:'—'},{v:'0.2.1',date:'2026-12-09',change:'修正：表格 class 與 Tailwind grid 衝突造成欄位錯位（改名 tbl）',sow:'—'},{v:'0.2',date:'2026-12-09',change:'多裝置適應：桌機／平板／手機版面；手機表格改卡片式、側欄改抽屜',sow:'—'},{v:'0.1',date:'2026-12-09',change:'原型初版：依 SOW v0.4、Q1–Q18 決議與 202611 報表欄位建立',sow:'v0.4'}],
+  _all:[{v:'0.6.3',date:'2026-12-11',change:'醫師獎金明細側邊視窗改版：分成總覽／每日彙總／每節明細／整外／美療推薦五個分頁；計算式改為依診所拆分（各店一欄＋合計，點金額跳到該店明細）；發放主體列出每節取其高、整外／推薦、補發扣回組成並加合計列；每日彙總改成日期×店別，可依診所篩選；各明細表加合計列。全站數字欄不再折行。'},{v:'0.6.2',date:'2026-12-11',change:'模擬租戶改成虛擬的 A公司（加盟：A-01、A-02 診所）和 B公司（其他診所：B-01、B-02 診所）。組織的門店可設別名（例：林口星和診所＝星和林口診所），匯入訂單、班表、推薦費時自動對回正式名稱；預設林口、板橋、中壢、士林四家；門店改名時舊名自動成為別名。對照財務 10 月結果修正：推薦費比例改用醫師自己的「○○-推」抽成（例：瘦瘦筆-推、各式點滴-推，可在計算參數設定對應）；當天這家店沒排班的劃扣，歸到同店最近的前一診（沒有就後一診），可跨日；贈送計價改成每單位價格 × 執行數量，並可用別名、營銷名稱（例：生日禮）比對；成本表「類別」當財務分類，可用「整類套用」設定整個分類的成本；算業績不含增值金；品項名稱前面的【…】標籤比對時忽略。匯入範本：日期、時間、金額欄先設好格式，範例搬到「填寫說明」工作表（不會被匯入）。修正 10 月資料被算成 11 月：匯入日期多認得民國年（115/10/05）、月/日/年、2026.10.05、20261005、沒寫年份的 10/5，看不懂的日期會列出筆數和例子，不再默默略過；匯入後資料跨月會提示各月筆數；還原示範資料時計算期間沒有跟著還原的問題已修正；首頁月趨勢改為依計算期間往前推 3 個月；左側選單分成獎金計算結果、簽核與發放、計算設定、系統管理；品項大類、小類、廠牌改到計算參數「品項分類設定」統一維護，品項主檔只能下拉選，對不上的標紅並可一鍵加入；打開網頁預設角色為系統管理員；系統管理員（原型展示用）預設可看全部租戶、機敏欄位不遮罩，上方可一鍵改為遮罩，正式系統要關閉；每日試算的店別、醫師改成可打字搜尋、可多選的下拉選單（店別依區分組，可全選目前清單、一鍵清除），儀表板明細會帶入多選條件；選中的醫師膠囊改白字；開著「空資料展示」時頁面上方會提示並可一鍵關閉，匯入資料後自動關閉；工具列 1600px 以下收起功能版本文字。所有表格改為可換行、欄寬自動分配，不再出現左右捲軸；1440 寬螢幕工具列維持一行。直營組織改為星和聯合診所與 14 家診所名稱；租戶名稱和組織最上層公司分開；上方工具列不再擠成直排，平板與手機自動換行。租戶與組織：點租戶清單一列，右邊組織架構跟著換；組織可改名、改層級、搬到別的區、刪除（直營組織改為預設值）；租戶可編輯名稱、類型、總部管理權、計算規則、說明，也可刪除；租戶清單不再左右捲動'},{v:'0.6.1',date:'2026-12-11',change:'資料匯入：預覽可「取消」、已匯入可「清除」；上方加「取消全部預覽」「清除全部匯入」'},{v:'0.6.0',date:'2026-12-11',change:'改成多租戶：上方可切換租戶；直營組織（醫美銷售處、銷售一～三區、14 家美學院）固定寫入；新增「租戶與組織」頁與加盟店、其他診所的模擬資料；示範店名改成美學院'},{v:'0.5.0',date:'2026-12-11',change:'資料匯入改成依編號順序（1～4 設定、5～8 每月資料）；「贈送療程價格表」和「0 元特例規則」合併成「贈送與 0 元計價表」，系統自動分標準價與特例，特例也可設生效日；匯入範本表頭加註解，並附「填寫說明」工作表'},{v:'0.4.9',date:'2026-12-11',change:'成本表依制度（新制／舊制／通用）× 生效日取值，可看生效中、未生效、已被取代；加上成本檢核：匯入成本對不上、成本表缺漏、品項不在成本表會列入計算例外提醒'},{v:'0.4.8',date:'2026-12-11',change:'成本表加上類別、分組、項次，可依類別篩選；匯入與範本同步加上這三欄和生效日'},{v:'0.4.7',date:'2026-12-11',change:'0 元特例規則匯入加上檢查：只填品項、沒有備註或特殊免單原因的列會提示改放贈送療程價格表；範本改成只示範例外'},{v:'0.4.6',date:'2026-12-11',change:'醫師收據：可勾選多位醫師整批列印（一位一頁），收據字型改標楷體'},{v:'0.4.5',date:'2026-12-11',change:'醫師設定與抽成設定分工：% 只在抽成設定維護；醫師設定只收合約別、節金、合約生效日、推薦%，同一醫師可填多列記錄轉約',sow:'—'},{v:'0.4.4',date:'2026-12-11',change:'新增「醫師收據」頁籤：每月每位醫師一張收據，依診所別統計，可列印、匯出彙總；0 元特例規則一格可填多個值（「、」分隔，任一個符合即可）',sow:'—'},{v:'0.4.3',date:'2026-12-11',change:'資料匯入頁：說明文字與欄位自動換行、固定欄寬，不再出現左右捲軸',sow:'—'},{v:'0.4.2',date:'2026-12-11',change:'醫師班表匯入改用現行班表格式（診所、日期 10月2日、診次、起迄、上診／離診、時數、節次、備註1～4）；休診視同請假；Excel 時數與系統不同時列例外；匯入後計算期間跟著資料月份',sow:'—'},{v:'0.4.1',date:'2026-12-11',change:'左側選單可收合／展開（桌機）：收合後只顯示圖示，滑鼠停留顯示功能名稱，待處理數字留在圖示右上角',sow:'—'},{v:'0.4',date:'2026-12-11',change:'計算規則改依 2026/10 薪獎 Excel 與決定紀錄：4 個統一診次、節次＝時數 ÷ 3、抽成依醫師 × 分類 × 生效日、0 元贈送查價格表、整外按日加總、發放主體與代扣試算、達成率；新增計算參數頁與去識別模擬資料',sow:'PRD v0.2'},{v:'0.3.5',date:'2026-12-09',change:'上方新增「計算期間」每月下拉；所有清單表格可點欄位標題排序、每欄條件篩選（數字可 >、<、區間，日期可單日或起訖）；每日試算與儀表板明細可依日期（by day）查詢；每日試算、醫師獎金明細、月結統計卡可點擊看明細',sow:'DRB-PRD-v0.1'},{v:'0.3.4',date:'2026-12-09',change:'簽核流程改為每條獨立編輯（右側視窗）、獨立送簽，新增流程按鈕移到外面；啟用中流程的單據類型衝突檢查（含簽核中的流程，送簽、啟用、核可時都檢查）；側邊視窗加「展開全螢幕」按鈕',sow:'DRB-PRD-v0.1'},{v:'0.3.3',date:'2026-12-09',change:'0 元對照可用「品項／訂單備註包含／免單原因」組合條件；新增簽核流程設定（新增、編輯關卡、金額門檻加簽、停用、送簽），簽核單依流程逐關核可',sow:'DRB-PRD-v0.1'},{v:'0.3.2',date:'2026-12-09',change:'系統管理員（示範）擁有全部畫面與動作；資料匯入每個資料來源加「匯入後設定／編輯」按鈕，直接跳到對應頁面並開啟表格編輯（醫師設定、成本表、0 元對照）或明細（劃扣、推薦費、班表節次）',sow:'DRB-PRD-v0.1'},{v:'0.3.1',date:'2026-12-09',change:'專案改名 Dr_Bonus（醫師獎佣計算系統），文件改用 DRB 編號（DRB-PRD-v0.1、DRB-SPEC-001）；空資料展示改為全部清空（含首頁儀表板、統計卡、待辦數字、系統管理頁）',sow:'DRB-PRD-v0.1'},{v:'0.3',date:'2026-12-09',change:'每個角色首頁都有儀表板（醫師只看本人、主管只看管轄店）；儀表板併入首頁；左上改公司 LOGO；帳號新增管轄店（可多選），主管只看管轄門店資料；設定類（醫師、%、品項、成本、0 元對照、關鍵字、免單分流、權限、帳號）皆可下載範本、匯入 Excel、在表格中逐欄修改後試算、送簽；儀表板可點擊彈出明細並條件查詢；每日試算新增劃扣明細查詢；所有下載產出真實 Excel；抽屜不再被表頭蓋住；新增「醫師獎金明細」（個別醫師完整計算）；新增系統管理：帳號管理、角色與權限矩陣、資料遮蔽設定（皆送簽＋版控）；ESC 可關閉抽屜、對話框與側欄',sow:'—'},{v:'0.2.1',date:'2026-12-09',change:'修正：表格 class 與 Tailwind grid 衝突造成欄位錯位（改名 tbl）',sow:'—'},{v:'0.2',date:'2026-12-09',change:'多裝置適應：桌機／平板／手機版面；手機表格改卡片式、側欄改抽屜',sow:'—'},{v:'0.1',date:'2026-12-09',change:'原型初版：依 SOW v0.4、Q1–Q18 決議與 202611 報表欄位建立',sow:'v0.4'}],
   accounts:[{v:'0.1',date:'2026-12-09',change:'新增帳號管理：角色、資料範圍、啟停用、到期日、定期審查、簽核',sow:'—'}],
   roles:[{v:'0.1',date:'2026-12-09',change:'新增角色與權限矩陣：畫面 × 動作勾選、職責衝突提示、送簽版控',sow:'—'}],
   flows:[{v:'0.1',date:'2026-12-09',change:'新增簽核流程設定：可新增、編輯關卡、金額門檻加簽、停用；異動送簽（財務主管 → 資訊主管）；簽核單依流程逐關核可',sow:'DRB-PRD-v0.1'}],
   masking:[{v:'0.2',date:'2026-12-09',change:'可新增／停用遮罩欄位（含 API 欄位代碼）；「誰可以授權檢視」可在本頁直接勾選並送簽',sow:'—'},{v:'0.1',date:'2026-12-09',change:'新增資料遮蔽設定：欄位遮罩方式、授權時效、事由、匯出遮罩',sow:'—'}],
-  bonus:[{v:'0.2',date:'2026-12-09',change:'改為醫師清單（搜尋、合約、看診店、未計入、排序、分頁），點列於右側寬抽屜看完整計算；節次與逐筆明細可返回',sow:'—'},{v:'0.1',date:'2026-12-09',change:'新增醫師獎金明細：全部醫師總表＋單一醫師月計算式、每日彙總、每節明細、整外、推薦費、未計入提醒',sow:'BR-12、BR-14、BR-17、BR-19'}],
+  bonus:[{v:'0.3',date:'2026-12-11',change:'側邊視窗分頁（總覽、每日彙總、每節明細、整外／推、美療推薦）＋診所篩選；計算式與發放主體依診所拆分；每日彙總改為日期×店別；明細表加合計列；數字不折行'},{v:'0.2',date:'2026-12-09',change:'改為醫師清單（搜尋、合約、看診店、未計入、排序、分頁），點列於右側寬抽屜看完整計算；節次與逐筆明細可返回',sow:'—'},{v:'0.1',date:'2026-12-09',change:'新增醫師獎金明細：全部醫師總表＋單一醫師月計算式、每日彙總、每節明細、整外、推薦費、未計入提醒',sow:'BR-12、BR-14、BR-17、BR-19'}],
   daily:[{v:'0.3',date:'2026-12-11',change:'店別、醫師篩選改為可搜尋的多選下拉選單；打字即時過濾（醫師遮罩時以遮罩後名字或代號比對），Enter 勾選第一筆',sow:'—'},{v:'0.2',date:'2026-12-09',change:'新增「劃扣明細」頁籤與條件查詢（日期、店別、醫師、品項、訂單、狀態、歸屬、金額）；下載產出 Excel',sow:'—'},{v:'0.1',date:'2026-12-09',change:'計算金額改為列總額不乘數量；基準暫用加總（Q19 待確認）',sow:'C17'}],
   zero:[{v:'0.1',date:'2026-12-09',change:'0 元依免單原因分流＋關鍵字維護（Q9、Q20）',sow:'C18'}],
   _rwd:[],
@@ -1384,7 +1393,7 @@ function switchRole(r){ state.role=r; state.revealUntil=0; state.adminReveal=tru
 function go(p){ if(p==='dashboard') p='home'; state.page=p; closeDrawer(); toggleSide(false); logAudit('查閱畫面',PAGES.find(x=>x.key===p).name); render(); }
 function renderNav(){
   const at=allowedTenants(); $('#tenantSel').innerHTML=at.map(t=>{const x=TENANTS.find(y=>y.id===t);return `<option value="${t}" ${t===state.tenant?'selected':''}>租戶：${esc(x.name)}</option>`;}).join(''); $('#tenantSel').disabled=at.length<2;
-  const st=$('#sideTenant'); if(st) st.textContent=curTenant().name+'・原型 v0.6.2';
+  const st=$('#sideTenant'); if(st) st.textContent=curTenant().name+'・原型 v0.6.3';
   $('#roleSel').innerHTML=Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k===state.role?'selected':''}>角色：${v.name}</option>`).join('');
   let lastGroup='';
   $('#nav').innerHTML=PAGES.filter(p=>!p.hidden&&can(p.key,'view')).map(p=>{
@@ -1653,44 +1662,82 @@ _bonusDetail(id){ // 單一醫師完整計算（顯示於右側抽屜；醫師�
   const dayRows=Object.keys(days).sort();
   const total=res+nm+ref+adjT;
   const fRowHtml=(label,val,cls='',sub='')=>`<tr class="${cls}"><td>${label}${sub?`<div class="text-[11px] text-ink2">${sub}</div>`:''}</td><td class="num">${val}</td></tr>`;
-  return `<div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div class="text-[12px] text-ink2">${d.contracts.map(c=>`${c.from} 起${c.type==='old'?'舊約':'新約'}`).join('；')}・節金／節 ${showFee(d)}</div><div class="flex flex-wrap gap-2">${sensBtn('bonus')}${can('bonus','dl')?`<button class="btn" onclick="state.bonusDoc='${id}';dl('bonus')"><i data-lucide="download" class="w-4 h-4"></i>下載個人明細</button>`:''}</div></div>
-  ${pend.length?`<div class="rd mb-3 text-danger">還有 ${pend.length} 筆劃扣尚未計入（${[...new Set(pend.map(l=>l.status))].join('、')}），處理後月獎金會變動：${pend.map(l=>`<a class="underline cursor-pointer" onclick="openLine('${l.id}')">${l.order}</a>`).join('、')}　→ <a class="underline cursor-pointer" onclick="go('${pend.some(l=>l.status==='待判定')?'zero':pend.some(l=>l.status==='待校正')?'correct':'exclude'}')">前往處理</a></div>`:''}
-  <div class="kpis">${kpi('月獎金',fmt(x.total),'取其高＋整外＋推薦費')}${kpi('10 號發放',x.pay10?fmt(x.pay10):'—',x.pay10?'舊約節金（扣款後）':'新約不發 10 號')}${kpi('20 號發放',fmt(x.pay20),x.pay10?'月獎金 − 已發節金':'全額')}${kpi('操作費勝出',`${opWin} / ${ss.length} 節`)}</div>
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mt-3">
-  <div><div class="font-semibold mb-1">計算式</div>${card(`<table class="tbl chain"><tbody>
-    ${fRowHtml(`① 節金（排班）`,g(gross),'',`排班 ${r2(sum(ss,s=>s.units))} 節 × 節金／節（節次＝時數 ÷ ${CFG.hoursPerSession}）`)}
-    ${fRowHtml('② 扣款',ded?'-'+fmt(ded):'0','',`遲到扣 ${sum(ss,s=>s.lateDed||0)} 分、早退扣 ${sum(ss,s=>s.earlyDed||0)} 分、診中扣 ${sum(ss,s=>s.inDed||0)} 分、請假 ${ss.filter(s=>s.leave).length} 節；實際計費 ${x.sesN} 節（${CFG.sessionDecimals===null?'不進位':'四捨五入 '+CFG.sessionDecimals+' 位'}）`)}
-    ${fRowHtml('③ 扣款後節金 ＝ ① − ②',fmt(net),'font-semibold')}
-    ${fRowHtml('④ 操作費勝出加給',fmt(res-net),'',`每節 MAX(扣款後節金, 取其高操作費)，操作費較高的 ${opWin} 節補差額`)}
-    ${fRowHtml('⑤ 每節取其高合計 ＝ ③ ＋ ④',fmt(res),'font-semibold')}
-    ${fRowHtml('⑥ 整外／推（不取其高，按日加總）',fmt(nm),'',`${nmLines.length} 筆；加在當日第一節`)}
-    ${fRowHtml('⑦ 美療／保養品推薦',fmt(ref),'',`${refs.length} 筆 × 依推薦分類與日期的比例（見計算參數）`)}
-    ${fRowHtml('⑧ 補發／補扣',fmt(adjT),'',adj.length?`${adj.length} 筆`:'本月無（關帳後一正一負入帳）')}
-    ${fRowHtml('月獎金 ＝ ⑤ ＋ ⑥ ＋ ⑦ ＋ ⑧',fmt(total),'font-semibold text-p120')}
-  </tbody></table>`)}</div>
-  <div><div class="font-semibold mb-1">發放拆分</div>${card(`<table class="tbl chain"><tbody>
+  // ---- 依診所拆分（多店醫師可看到各店細項；RD：GET /api/bonus/{doctor}/{month}?groupBy=store） ----
+  const stores=[...new Set([...ss.map(s=>s.store),...nmLines.map(l=>l.store)])].sort();
+  const refEnt=CFG.referralEntity||'美療保養品推薦';
+  const by={}; stores.forEach(k=>by[k]={gross:0,ded:0,net:0,res:0,nm:0,units:0,n:0,win:0,nmN:0,late:0,early:0,inD:0,leave:0,adj:0});
+  ss.forEach(s=>{ const b=by[s.store]; b.gross+=s.gross; b.ded+=s.deduct||0; b.net+=s.feeNet; b.res+=s.result; b.units+=s.units||0; b.n++; if(s.winner==='操作費') b.win++; b.late+=s.lateDed||0; b.early+=s.earlyDed||0; b.inD+=s.inDed||0; if(s.leave) b.leave++; });
+  nmLines.forEach(l=>{ by[l.store].nm+=l.op; by[l.store].nmN++; });
+  adj.forEach(a=>{ if(by[a.entity]) by[a.entity].adj+=+a.amount||0; });
+  const refAdj=adj.filter(a=>!by[a.entity]).reduce((t,a)=>t+(+a.amount||0),0);
+  const cols=[...stores.map(k=>({k,name:k,b:by[k]})), ...(refs.length||refAdj?[{k:'__ref',name:refEnt,ref:true}]:[])];
+  const multi=stores.length>1;
+  const dash=v=>v?fmt(v):'—';
+  const cell=(v,sub,tab,store)=>`<td class="num ${tab&&v?'lk':''}" ${tab&&v?`onclick="bonusTab('${tab}','${store}')" title="看${store?esc(store)+'的':''}明細"`:''}>${v===null?'<span class="text-ink2">—</span>':v}${sub?`<div class="text-[11px] text-ink2">${sub}</div>`:''}</td>`;
+  const mxRow=(label,sub,fn,tot,cls='',tab)=>`<tr class="${cls}"><td>${label}${sub?`<div class="text-[11px] text-ink2 font-normal">${sub}</div>`:''}</td>${cols.map(c=>{ const r=fn(c); return r===null?cell(null):cell(r[0],r[1],tab,c.ref?'':c.k); }).join('')}${cols.length>1?`<td class="num font-semibold">${tot}</td>`:''}</tr>`;
+  const S=f=>c=>c.ref?null:f(c.b);
+  const matrix=`<table class="tbl chain mx"><thead><tr><th>項目</th>${cols.map(c=>`<th class="num">${esc(c.name)}</th>`).join('')}${cols.length>1?'<th class="num">合計</th>':''}</tr></thead><tbody>
+    ${mxRow('① 節金（排班）',`節次＝時數 ÷ ${CFG.hoursPerSession}；× 節金／節`,S(b=>[g(b.gross),`${r2(b.units)} 節`]),g(gross),'','sess')}
+    ${mxRow('② 扣款',`遲到、早退、診中整外扣時、請假；計費節次${CFG.sessionDecimals===null?'不進位':'四捨五入 '+CFG.sessionDecimals+' 位'}`,S(b=>[b.ded?'-'+fmt(b.ded):'0',[b.late?`遲到 ${b.late} 分`:'',b.early?`早退 ${b.early} 分`:'',b.inD?`診中 ${b.inD} 分`:'',b.leave?`請假 ${b.leave} 節`:''].filter(Boolean).join('、')]),ded?'-'+fmt(ded):'0','','sess')}
+    ${mxRow('③ 扣款後節金 ＝ ① − ②','',S(b=>[fmt(b.net)]),fmt(net),'font-semibold','sess')}
+    ${mxRow('④ 操作費勝出加給','每節 MAX(扣款後節金, 取其高操作費)，操作費較高的節補差額',S(b=>[fmt(b.res-b.net),`勝出 ${b.win} / ${b.n} 節`]),fmt(res-net),'','sess')}
+    ${mxRow('⑤ 每節取其高合計 ＝ ③ ＋ ④','',S(b=>[fmt(b.res)]),fmt(res),'font-semibold','sess')}
+    ${mxRow('⑥ 整外／推（不取其高，按日加總）','加在當日第一節',S(b=>[dash(b.nm),b.nmN?`${b.nmN} 筆`:'']),fmt(nm),'','nm')}
+    ${mxRow('⑦ 美療／保養品推薦','依推薦分類與日期的比例（見計算參數）',c=>c.ref?[fmt(ref),`${refs.length} 筆`]:null,fmt(ref),'','ref')}
+    ${mxRow('⑧ 補發／補扣','關帳後一正一負入帳',c=>[dash(c.ref?refAdj:c.b.adj)],adjT?fmt(adjT):'0')}
+    ${mxRow('月獎金 ＝ ⑤ ＋ ⑥ ＋ ⑦ ＋ ⑧','',c=>[fmt(c.ref?ref+refAdj:c.b.res+c.b.nm+c.b.adj)],fmt(total),'font-semibold text-p120')}
+  </tbody></table>`;
+  // 發放主體：組成＋代扣
+  const stRows=x.statements.map(st=>{ const isRef=st.kind==='referral'; const b=by[st.entity];
+    const base=isRef?null:(b?b.res:null), extra=isRef?st.bonus:(b?b.nm:null);
+    return `<tr class="cursor-pointer" onclick="bonusTab('${isRef?'ref':'day'}','${isRef?'':esc(st.entity)}')"><td>${esc(st.entity)}</td><td class="num">${base==null?'—':fmt(base)}</td><td class="num">${extra?fmt(extra):'—'}</td><td class="num">${st.plus||st.minus?fmt((st.plus||0)-(st.minus||0)):'—'}</td><td class="num font-semibold">${fmt(st.total)}</td><td class="num">${st.nt?'-'+fmt(st.nt):'—'}</td><td class="num">${st.nhi?'-'+fmt(st.nhi):'—'}</td><td class="num font-semibold">${fmt(st.net)}</td></tr>`; }).join('');
+  const stTot=k=>x.statements.reduce((t,st)=>t+(st[k]||0),0);
+  const stTable=x.statements.length?`<table class="tbl"><thead><tr><th>發放主體</th><th class="num">每節取其高</th><th class="num">整外／推薦</th><th class="num">補發／扣回</th><th class="num">本月獎金</th><th class="num">代繳國庫</th><th class="num">二代健保</th><th class="num">試算實發</th></tr></thead><tbody>${stRows}
+    ${x.statements.length>1?`<tr data-total="1" class="font-semibold bg-subtle"><td>合計</td><td class="num">${fmt(res)}</td><td class="num">${fmt(nm+ref)}</td><td class="num">${stTot('plus')-stTot('minus')?fmt(stTot('plus')-stTot('minus')):'—'}</td><td class="num">${fmt(stTot('total'))}</td><td class="num">${stTot('nt')?'-'+fmt(stTot('nt')):'—'}</td><td class="num">${stTot('nhi')?'-'+fmt(stTot('nhi')):'—'}</td><td class="num">${fmt(stTot('net'))}</td></tr>`:''}</tbody></table>`:empty('本月沒有發放主體');
+  // ---- 分頁與診所篩選 ----
+  const fs=state.bonusStore&&stores.includes(state.bonusStore)?state.bonusStore:'';
+  const inS=k=>!fs||k===fs;
+  const ssF=ss.filter(s=>inS(s.store)), nmF=nmLines.filter(l=>inS(l.store)), refF=refs.filter(r=>inS(r.store));
+  const dayMap={}; ssF.forEach(s=>{ const k=s.date+'|'+s.store; const d=dayMap[k]=dayMap[k]||{date:s.date,store:s.store,n:0,net:0,res:0,nm:0}; d.n++; d.net+=s.feeNet; d.res+=s.result; });
+  nmF.forEach(l=>{ const dt=String(l.date||l.at).slice(0,10); const k=dt+'|'+l.store; const d=dayMap[k]=dayMap[k]||{date:dt,store:l.store,n:0,net:0,res:0,nm:0}; d.nm+=l.op; });
+  const dayList=Object.values(dayMap).sort((a,b)=>(a.date+a.store).localeCompare(b.date+b.store));
+  const nDays=new Set(dayList.map(d=>d.date)).size;
+  const tab=['sum','day','sess','nm','ref'].includes(state.bonusTab)?state.bonusTab:'sum';
+  const tabs=[['sum','總覽',''],['day','每日彙總',nDays],['sess','每節明細',ssF.length],['nm','整外／推',nmF.length],['ref','美療推薦',refF.length]];
+  const tabBar=`<div class="dtabs">${tabs.map(([k,n,c])=>`<span class="dtab ${tab===k?'on':''}" onclick="bonusTab('${k}')">${n}${c!==''?`<b>${c}</b>`:''}</span>`).join('')}</div>`;
+  const storeBar=multi&&tab!=='sum'?`<div class="pillrow mb-2"><span class="text-[12px] text-ink2">診所</span><span class="pill cursor-pointer ${!fs?'on':''}" onclick="bonusTab(null,'')">全部（${stores.length} 家）</span>${stores.map(k=>`<span class="pill cursor-pointer ${fs===k?'on':''}" onclick="bonusTab(null,'${esc(k)}')">${esc(k)}・${by[k].n} 節</span>`).join('')}</div>`:'';
+  const totRow=(n,cells)=>`<tr data-total="1" class="font-semibold bg-subtle"><td>合計</td>${'<td></td>'.repeat(n)}${cells}</tr>`;
+  let body='';
+  if(tab==='sum') body=`
+  <div class="kpis">${kpi('月獎金',fmt(x.total),'取其高＋整外＋推薦費')}${kpi('10 號發放',x.pay10?fmt(x.pay10):'—',x.pay10?'舊約節金（扣款後）':'新約不發 10 號')}${kpi('20 號發放',fmt(x.pay20),x.pay10?'月獎金 − 已發節金':'全額')}${kpi('操作費勝出',`${opWin} / ${ss.length} 節`)}${multi?kpi('看診診所',`${stores.length} 家`,stores.join('、')):''}</div>
+  <div class="font-semibold mb-1">計算式${multi?'（依診所拆分）':''} <span class="text-[12px] text-ink2 font-normal">點金額可看該店明細</span></div>${card(matrix)}
+  <div class="font-semibold mt-4 mb-1">發放主體與代扣試算 <span class="text-[12px] text-ink2 font-normal">達成率 ${x.achievement==null?'—':(x.achievement*100).toFixed(1)+'%'}（(取其高操作費＋整外) ÷ 節金）・點一列看該主體的明細</span></div>
+  ${card(stTable)}
+  <div class="text-[12px] text-ink2 mt-1">各發放主體分別試算：代繳國庫 ≥ ${fmt(CFG.tax.nt.threshold)} 扣 ${+(CFG.tax.nt.rate*100).toFixed(2)}%（捨去）；二代健保 ≥ ${fmt(CFG.tax.nhi.threshold)} 扣 ${+(CFG.tax.nhi.rate*100).toFixed(2)}%（四捨五入）。僅供財務參考，不含勞健保與上架費。</div>
+  <div class="font-semibold mt-4 mb-1">發放拆分（10 號／20 號）</div>
+  <div class="max-w-[560px]">${card(`<table class="tbl chain"><tbody>
     ${x.switched?fRowHtml('合約轉換',`<span class="tag t-brand">月中轉約</span>`,'',`舊約段總額 ${fmt(x.segs.old.total)}（節金 ${fmt(x.segs.old.fee)}）；新約段總額 ${fmt(x.segs.new.total)}`):''}
     ${fRowHtml('10 號（舊約節金）',x.pay10?fmt(x.pay10):'—','',x.pay10?'舊約段扣款後節金':'新約無 10 號發放')}
     ${x.pay10&&CFG.showDeclaredSplit?fRowHtml('　其中申報節金（參考）',fmt(x.declared),'',`計費節次 × 申報節金 ${fmt(d.declaredFee||CFG.defaultDeclaredFee)}；其餘 ${fmt(x.pay10-x.declared)} 由財務處理（★待確認）`):''}
     ${fRowHtml('20 號',fmt(x.pay20),'',x.pay10?'月獎金 − 10 號已發':'月獎金全額')}
     ${fRowHtml('合計',fmt(x.total),'font-semibold')}
-  </tbody></table>`)}
-  <div class="text-[12px] text-ink2 mt-2">金額為即時試算；關帳後鎖定，之後只能補發補扣。</div></div></div>
-  <div class="font-semibold mt-4 mb-1">發放主體與代扣試算 <span class="text-[12px] text-ink2 font-normal">達成率 ${x.achievement==null?'—':(x.achievement*100).toFixed(1)+'%'}（(取其高操作費＋整外) ÷ 節金）</span></div>
-  ${card(x.statements.length?`<table class="tbl"><thead><tr><th>發放主體</th><th class="num">本月獎金</th><th class="num">代繳國庫</th><th class="num">二代健保</th><th class="num">試算實發</th></tr></thead><tbody>${x.statements.map(st=>`<tr><td>${esc(st.entity)}</td><td class="num">${fmt(st.total)}</td><td class="num">${st.nt?'-'+fmt(st.nt):'—'}</td><td class="num">${st.nhi?'-'+fmt(st.nhi):'—'}</td><td class="num font-semibold">${fmt(st.net)}</td></tr>`).join('')}</tbody></table>`:empty('本月沒有發放主體'))}
-  <div class="text-[12px] text-ink2 mt-1">各發放主體分別試算：代繳國庫 ≥ ${fmt(CFG.tax.nt.threshold)} 扣 ${+(CFG.tax.nt.rate*100).toFixed(2)}%（捨去）；二代健保 ≥ ${fmt(CFG.tax.nhi.threshold)} 扣 ${+(CFG.tax.nhi.rate*100).toFixed(2)}%（四捨五入）。僅供財務參考，不含勞健保與上架費；補發／補扣未納入代扣。</div>
-  <div class="font-semibold mt-4 mb-1">每日彙總</div>
-  ${card(dayRows.length?`<table class="tbl"><thead><tr><th>日期</th><th class="num">節次</th><th class="num">每節取其高</th><th class="num">整外</th><th class="num">當日小計</th></tr></thead><tbody>
-  ${dayRows.map(k=>`<tr><td>${k}</td><td class="num">${days[k].n}</td><td class="num">${fmt(days[k].res)}</td><td class="num">${days[k].nm?fmt(days[k].nm):'—'}</td><td class="num font-semibold">${fmt(days[k].res+days[k].nm)}</td></tr>`).join('')}</tbody></table>`:empty('本月沒有節次'))}
-  <div class="font-semibold mt-4 mb-1">每節明細 <span class="text-[12px] text-ink2 font-normal">點一列看該節逐筆計算鏈</span></div>
-  ${card(ss.length?`<table class="tbl"><thead><tr><th>日期</th><th>店別</th><th>診次</th><th>合約</th><th class="num">計費節次</th><th class="num">節金</th><th class="num">扣款</th><th class="num">扣款後節金</th><th class="num">取其高操作費</th><th>勝出</th><th class="num">結果</th><th>註記</th></tr></thead><tbody>
-  ${ss.map(s=>`<tr onclick="openSession('${s.id}')"><td>${s.date}</td><td>${s.store}</td><td>${sessName(s.session)} <span class="text-ink2 text-[12px]">${s.start}–${s.end}</span></td><td>${s.contract==='old'?'舊約':'新約'}</td><td class="num">${s.sesN}</td><td class="num">${g(s.gross)}</td><td class="num">${s.deduct?'-'+fmt(s.deduct):'—'}</td><td class="num">${fmt(s.feeNet)}</td><td class="num">${fmt(s.maxOp)}<span class="text-[11px] text-ink2"> (${s.lineIds.length} 筆)</span></td><td><span class="tag ${s.winner==='操作費'?'t-brand':'t-ok'}">${s.winner}</span></td><td class="num font-semibold">${fmt(s.result)}</td><td>${[s.noSchedule?'無排班':'',s.noClock?'未打卡':'',s.lateU?`遲到 ${s.lateMin} 分`:'',s.earlyU?`早退 ${s.earlyMin} 分`:'',s.inclinicU?`診中扣 ${s.inDed} 分`:'',s.leave?'請假':'',s.ext?`當日整外 ${fmt(s.ext)}`:''].filter(Boolean).map(t=>`<span class="tag t-warn">${t}</span>`).join(' ')}</td></tr>`).join('')}</tbody></table>`:empty('本月沒有節次'))}
-  <div class="font-semibold mt-4 mb-1">整外／推（不取其高）</div>
-  ${card(nmLines.length?`<table class="tbl"><thead><tr><th>日期時間</th><th>訂單</th><th>品項</th><th>顧客</th><th class="num">計算金額</th><th class="num">%</th><th class="num">操作費</th></tr></thead><tbody>
-  ${nmLines.map(l=>`<tr onclick="openLine('${l.id}')"><td>${l.at}</td><td>${l.order}</td><td>${esc(l.itemName)}</td><td>${mask(l.cust)}</td><td class="num">${fmt(l.calc)}</td><td class="num">${l.rate?l.rate.pct+'%':'—'}</td><td class="num font-semibold">${fmt(l.op)}</td></tr>`).join('')}</tbody></table>`:empty('本月沒有整外'))}
-  <div class="font-semibold mt-4 mb-1">美療／保養品推薦</div>
-  ${card(refs.length?`<table class="tbl"><thead><tr><th>來源</th><th>日期</th><th>訂單</th><th>品項</th><th>推薦分類</th><th class="num">金額</th><th class="num">%</th><th class="num">推薦獎金</th></tr></thead><tbody>
-  ${refs.map(r=>`<tr><td>${r.source}</td><td>${r.at}</td><td>${r.order}</td><td>${itemByCode[r.item].name}</td><td>${esc(r.refCat||'')}</td><td class="num">${fmt(r.amount)}</td><td class="num">${r.pct}%</td><td class="num font-semibold">${fmt(r.fee)}</td></tr>`).join('')}</tbody></table>`:empty('本月沒有推薦費'))}`;
+  </tbody></table>`)}</div>
+  <div class="text-[12px] text-ink2 mt-1">金額為即時試算；關帳後鎖定，之後只能補發補扣。</div>`;
+  if(tab==='day') body=storeBar+card(dayList.length?`<table class="tbl"><thead><tr><th>日期</th><th>店別</th><th class="num">節次</th><th class="num">扣款後節金</th><th class="num">每節取其高</th><th class="num">整外</th><th class="num">當日小計</th></tr></thead><tbody>
+  ${dayList.map(r=>`<tr onclick="bonusTab('sess','${esc(r.store)}')"><td>${r.date}</td><td>${esc(r.store)}</td><td class="num">${r.n}</td><td class="num">${fmt(r.net)}</td><td class="num">${fmt(r.res)}</td><td class="num">${dash(r.nm)}</td><td class="num font-semibold">${fmt(r.res+r.nm)}</td></tr>`).join('')}
+  ${totRow(1,`<td class="num">${dayList.reduce((t,r)=>t+r.n,0)}</td><td class="num">${fmt(dayList.reduce((t,r)=>t+r.net,0))}</td><td class="num">${fmt(dayList.reduce((t,r)=>t+r.res,0))}</td><td class="num">${fmt(dayList.reduce((t,r)=>t+r.nm,0))}</td><td class="num">${fmt(dayList.reduce((t,r)=>t+r.res+r.nm,0))}</td>`)}</tbody></table>`:empty('沒有符合的資料'))+`<div class="text-[12px] text-ink2 mt-1">同一天看兩家店會分成兩列；點一列看該店的每節明細。</div>`;
+  if(tab==='sess') body=storeBar+`<div class="text-[12px] text-ink2 mb-1">點一列看該節逐筆計算鏈</div>`+card(ssF.length?`<table class="tbl"><thead><tr><th>日期</th><th>店別</th><th>診次</th><th>合約</th><th class="num">計費節次</th><th class="num">節金</th><th class="num">扣款</th><th class="num">扣款後節金</th><th class="num">取其高操作費</th><th>勝出</th><th class="num">結果</th><th>註記</th></tr></thead><tbody>
+  ${ssF.map(s=>`<tr onclick="openSession('${s.id}')"><td>${s.date}</td><td>${s.store}</td><td>${sessName(s.session)} <span class="text-ink2 text-[12px]">${s.start}–${s.end}</span></td><td>${s.contract==='old'?'舊約':'新約'}</td><td class="num">${s.sesN}</td><td class="num">${g(s.gross)}</td><td class="num">${s.deduct?'-'+fmt(s.deduct):'—'}</td><td class="num">${fmt(s.feeNet)}</td><td class="num">${fmt(s.maxOp)}<span class="text-[11px] text-ink2"> (${s.lineIds.length} 筆)</span></td><td><span class="tag ${s.winner==='操作費'?'t-brand':'t-ok'}">${s.winner}</span></td><td class="num font-semibold">${fmt(s.result)}</td><td>${[s.noSchedule?'無排班':'',s.noClock?'未打卡':'',s.lateU?`遲到 ${s.lateMin} 分`:'',s.earlyU?`早退 ${s.earlyMin} 分`:'',s.inclinicU?`診中扣 ${s.inDed} 分`:'',s.leave?'請假':'',s.ext?`當日整外 ${fmt(s.ext)}`:''].filter(Boolean).map(t=>`<span class="tag t-warn">${t}</span>`).join(' ')}</td></tr>`).join('')}
+  ${totRow(3,`<td class="num">${r2(ssF.reduce((t,s)=>t+(+s.sesN||0),0))}</td><td class="num">${g(ssF.reduce((t,s)=>t+s.gross,0))}</td><td class="num">${fmt(ssF.reduce((t,s)=>t+(s.deduct||0),0))}</td><td class="num">${fmt(ssF.reduce((t,s)=>t+s.feeNet,0))}</td><td class="num">${fmt(ssF.reduce((t,s)=>t+s.maxOp,0))}</td><td></td><td class="num">${fmt(ssF.reduce((t,s)=>t+s.result,0))}</td><td></td>`)}</tbody></table>`:empty('沒有符合的節次'));
+  if(tab==='nm') body=storeBar+card(nmF.length?`<table class="tbl"><thead><tr><th>日期時間</th><th>店別</th><th>訂單</th><th>品項</th><th>顧客</th><th class="num">計算金額</th><th class="num">%</th><th class="num">操作費</th></tr></thead><tbody>
+  ${nmF.map(l=>`<tr onclick="openLine('${l.id}')"><td>${l.at}</td><td>${esc(l.store)}</td><td>${l.order}</td><td>${esc(l.itemName)}</td><td>${mask(l.cust)}</td><td class="num">${fmt(l.calc)}</td><td class="num">${l.rate?l.rate.pct+'%':'—'}</td><td class="num font-semibold">${fmt(l.op)}</td></tr>`).join('')}
+  ${totRow(4,`<td class="num">${fmt(nmF.reduce((t,l)=>t+(+l.calc||0),0))}</td><td></td><td class="num">${fmt(nmF.reduce((t,l)=>t+l.op,0))}</td>`)}</tbody></table>`:empty('沒有符合的整外'));
+  if(tab==='ref') body=storeBar+card(refF.length?`<table class="tbl"><thead><tr><th>來源</th><th>店別</th><th>日期</th><th>訂單</th><th>品項</th><th>推薦分類</th><th class="num">金額</th><th class="num">%</th><th class="num">推薦獎金</th></tr></thead><tbody>
+  ${refF.map(r=>`<tr><td>${r.source}</td><td>${esc(r.store||'')}</td><td>${r.at}</td><td>${r.order}</td><td>${itemByCode[r.item]?.name||esc(r.item||'')}</td><td>${esc(r.refCat||'')}</td><td class="num">${fmt(r.amount)}</td><td class="num">${r.pct}%</td><td class="num font-semibold">${fmt(r.fee)}</td></tr>`).join('')}
+  ${totRow(5,`<td class="num">${fmt(refF.reduce((t,r)=>t+(+r.amount||0),0))}</td><td></td><td class="num">${fmt(refF.reduce((t,r)=>t+r.fee,0))}</td>`)}</tbody></table>`:empty('沒有符合的推薦費'));
+  return `${tabBar}<div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div class="text-[12px] text-ink2">${d.contracts.map(c=>`${c.from} 起${c.type==='old'?'舊約':'新約'}`).join('；')}・節金／節 ${showFee(d)}</div><div class="flex flex-wrap gap-2">${sensBtn('bonus')}${can('bonus','dl')?`<button class="btn" onclick="state.bonusDoc='${id}';dl('bonus')"><i data-lucide="download" class="w-4 h-4"></i>下載個人明細</button>`:''}</div></div>
+  ${pend.length?`<div class="rd mb-3 text-danger">還有 ${pend.length} 筆劃扣尚未計入（${[...new Set(pend.map(l=>l.status))].join('、')}），處理後月獎金會變動：${pend.map(l=>`<a class="underline cursor-pointer" onclick="openLine('${l.id}')">${l.order}</a>`).join('、')}　→ <a class="underline cursor-pointer" onclick="go('${pend.some(l=>l.status==='待判定')?'zero':pend.some(l=>l.status==='待校正')?'correct':'exclude'}')">前往處理</a></div>`:''}
+  ${body}`;
 },
 /* RD：帳號管理 GET /api/users */
 accounts(){
@@ -2690,7 +2737,10 @@ function openBonusPop(kind){
   const title={all:'醫師清單',total:'月獎金組成',10:'10 號發放（舊約節金）',20:'20 號發放'}[kind];
   openPop(`${title}｜${curMonth()}`, card(!rows.length?empty():`<table class="tbl"><thead><tr><th>醫師</th><th>合約</th><th class="num">節次</th><th class="num">每節取其高合計</th><th class="num">整外</th><th class="num">推薦費</th><th class="num">月獎金</th><th class="num">10 號</th><th class="num">20 號</th><th class="num">未計入筆數</th></tr></thead><tbody>${rows.map(({x,p,c})=>`<tr onclick="openBonusDrawer('${x.doc.id}')"><td>${docName(x.doc.id)} <span class="text-ink2 text-[12px]">${x.doc.id}</span></td><td>${ctr(x.doc)}</td><td class="num">${x.sessions}</td><td class="num">${fmt(c.res)}</td><td class="num">${fmt(c.nm)}</td><td class="num">${fmt(c.ref)}</td><td class="num font-semibold">${fmt(x.total)}</td><td class="num">${x.pay10?fmt(x.pay10):'—'}</td><td class="num">${fmt(x.pay20)}</td><td class="num ${p?'text-danger':''}">${p}</td></tr>`).join('')}<tr class="font-semibold bg-subtle" data-total="1"><td>合計</td><td></td><td class="num">${T(x=>x.sessions)}</td><td class="num">${fmt(rows.reduce((a,r)=>a+r.c.res,0))}</td><td class="num">${fmt(rows.reduce((a,r)=>a+r.c.nm,0))}</td><td class="num">${fmt(rows.reduce((a,r)=>a+r.c.ref,0))}</td><td class="num">${fmt(T(x=>x.total))}</td><td class="num">${fmt(T(x=>x.pay10))}</td><td class="num">${fmt(T(x=>x.pay20))}</td><td></td></tr></tbody></table>`)+'<div class="text-[12px] text-ink2 mt-2">點一列，右側開啟該醫師完整計算。</div>');
 }
-function openBonusDrawer(id){ state.bonusDoc=id; logAudit('查閱醫師獎金明細',id); openDrawer(`${docName(id)}｜${curMonth()} 獎金計算`, VIEWS._bonusDetail(id), true); state.bonusDrawer=id; }
+function bonusTab(t,store){ if(t) state.bonusTab=t; if(store!==undefined) state.bonusStore=store; const id=state.bonusDrawer||state.bonusDoc; if(!id) return;
+  if(!state.bonusDrawer){ openBonusDrawer(id); return; }
+  const bd=$('#drawerBody'); bd.innerHTML=VIEWS._bonusDetail(id); stackTables(bd); enhanceTables(bd); window.lucide&&lucide.createIcons(); bd.scrollTop=0; }
+function openBonusDrawer(id){ if(state.bonusDoc!==id||!state.bonusDrawer){ state.bonusTab='sum'; state.bonusStore=''; } state.bonusDoc=id; logAudit('查閱醫師獎金明細',id); openDrawer(`${docName(id)}｜${curMonth()} 獎金計算`, VIEWS._bonusDetail(id), true); state.bonusDrawer=id; }
 const pickBonusDoc = openBonusDrawer;
 function openBonus(id){ go('bonus'); if(state.role!=='R6') openBonusDrawer(id); }
 const backToBonus = () => state.bonusDrawer?`<button class="btn mb-3" onclick="openBonusDrawer('${state.bonusDrawer}')"><i data-lucide="arrow-left" class="w-4 h-4"></i>回到醫師獎金明細</button>`:'';
