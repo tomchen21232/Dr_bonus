@@ -3,22 +3,23 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="robots" content="noindex, nofollow">
-
-<title>Dr_Bonus 醫師獎佣計算系統｜互動原型 v0.3</title>
+<title>Dr_Bonus 醫師獎佣計算系統｜互動原型 v0.4</title>
 <!--
 ================================================================================
  給 RD 的開發說明（Developer Handoff Notes）
 ================================================================================
  文件：醫師獎金計算系統 互動原型 Doctor_Bonus.html（v0.3 起由 prototype.html 改名）
- 原型版本：v0.3（2026-12-09）
-   v0.3：醫師獎金明細頁；系統管理（帳號、角色權限矩陣、資料遮蔽設定，皆送簽＋版控）；管轄店資料範圍；
+ 原型版本：v0.4（2026-12-11）
+   v0.4：計算規則改用內嵌 DRB_ENGINE（與 web/engine_v04.js 同一份）；4 個統一診次；節次＝可計時數 ÷ 3（★進位待確認）；
+        抽成依醫師 × 財務分類 × 生效日；0 元改用贈送療程價格表；整外按日加總加在當日第一節；
+        發放主體與代扣試算、達成率、舊制申報拆分（參考）；新增「計算參數」頁（★暫定值）、贈送療程價格表、去識別模擬資料。
+  v0.3：醫師獎金明細頁；系統管理（帳號、角色權限矩陣、資料遮蔽設定，皆送簽＋版控）；管轄店資料範圍；
          設定類共用「範本→匯入→表格編輯→試算→送簽」（SETDEFS）；儀表板併入首頁並可點擊下鑽＋條件查詢；
          每日試算劃扣明細查詢；真實 Excel 下載（saveBook，浮水印＋遮罩＋稽核）；ESC 關閉；公司 LOGO（內嵌 base64）。
    v0.2：多裝置 RWD。
  RWD 斷點：桌機 ≥1024px（固定側欄）、平板 640–1023px（側欄改抽屜、表格橫向捲動）、手機 <640px（表格轉卡片、KPI 兩欄、抽屜全寬）。
  專案：Dr_Bonus（醫師獎佣計算系統）；文件與工單編號使用 DRB 前綴。
- 依據：DRB-PRD-v0.1（DRB-PRD-v0.1_Dr_Bonus醫師獎佣計算系統_20261209.docx，前身 SOW v0.5）、DRB-SPEC-001 v0.3（DRB-SPEC-001_Dr_Bonus原型規格_v0.3.md，與原型 v0.3 同步）
+ 依據：DRB-PRD-v0.2（DRB-PRD-v0.2_Dr_Bonus醫師獎佣計算系統_20261211.docx）、DRB-SPEC-001 v0.4（DRB-SPEC-001_Dr_Bonus原型規格_v0.4.md，與原型 v0.4 同步）
  設計規範：DESIGN.md（STARNIC 大地色系，dense 模式：列高約 40px、字級 13px、右側抽屜）
 
  1. 這份檔案的定位
@@ -161,10 +162,10 @@ if(window.tailwind) tailwind.config = { theme: { extend: {
 <aside id="sidebar" class="w-[224px] bg-surface border-r border-line flex flex-col shrink-0">
   <div class="h-[52px] px-4 flex items-center gap-2 border-b border-line">
     <img src="data:image/png;base64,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" alt="星醫美學集團" class="h-8 w-auto shrink-0"><button class="ml-auto order-last text-ink2" id="sideClose" onclick="toggleSide(false)" title="關閉選單"><i data-lucide="x" class="w-5 h-5"></i></button>
-    <div><div class="font-semibold text-[14px] leading-tight">Dr_Bonus 醫師獎佣計算</div><div class="text-[11px] text-ink2">星醫美學集團・原型 v0.3</div></div>
+    <div><div class="font-semibold text-[14px] leading-tight">Dr_Bonus 醫師獎佣計算</div><div class="text-[11px] text-ink2">星醫美學集團・原型 v0.4</div></div>
   </div>
   <nav id="nav" class="p-2 space-y-0.5 overflow-auto flex-1"></nav>
-  <div class="p-3 border-t border-line text-[11px] text-ink2 leading-4">示範資料皆為虛構<br>原型 v0.3・依據 DRB-PRD-v0.1／DRB-SPEC-001 v0.3</div>
+  <div class="p-3 border-t border-line text-[11px] text-ink2 leading-4">示範資料皆為虛構<br>原型 v0.4・依據 DRB-PRD-v0.2／DRB-SPEC-001 v0.4</div>
 </aside>
 
 <!-- ============ 主區 ============ -->
@@ -211,6 +212,418 @@ if(window.tailwind) tailwind.config = { theme: { extend: {
 <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 max-w-[92vw] text-center bg-s100 text-surface px-4 py-2 rounded-md hidden z-50"></div>
 
 <script>
+/* ===== 內嵌計算引擎 DRB_ENGINE v0.4（與 web/engine_v04.js 相同；網頁不需另外放 JS 檔） ===== */
+/*!
+ * DRB 醫師獎金計算引擎 v0.4
+ * 依 2026/10 薪獎 Excel 的計算鏈與 2026-12-11 決定紀錄（比對報告第八章）實作。
+ * 純計算、無 I/O：不讀寫 localStorage、不呼叫網路；資料只在呼叫端記憶體中。
+ * 標 ★ 的設定是「待財務／醫美銷售處確認」的暫定值，回覆後只改設定，不改程式。
+ */
+(function (root) {
+  'use strict';
+
+  /* ---------------- 預設設定 ---------------- */
+  var DEFAULT_CONFIG = {
+    version: 'v0.4',
+    // 統一診次（Q2）：執行時間 ≥ 該診開始時間即歸該診；各店不同時可在 byStore 覆寫
+    sessionSlots: {
+      default: [
+        { id: '早診', start: '10:00', end: '12:00' },
+        { id: '午1診', start: '12:00', end: '15:00' },
+        { id: '午2診', start: '15:00', end: '18:00' },
+        { id: '晚診', start: '18:00', end: '21:00' }
+      ],
+      byStore: {}
+    },
+    hoursPerSession: 3,
+    sessionDecimals: 2,        // ★Q1：節次四捨五入小數位（Excel 2 位；null = 不進位精算）
+    graceMin: 15,              // 遲到／早退寬限分鐘
+    unitMin: 30,               // 扣時單位
+    lateRounding: 'floor',     // ★Q1：'floor'＝Excel（10:36 從 10:30 起算）；'ceil'＝SOW v0.2（無條件進位）
+    inSessionDeduct: 'remark', // 診中整外扣時：'remark'＝依班表備註「扣0.5H」（Excel 做法），'auto'＝每筆整外自動扣 1 單位
+    defaultFee: 6000,
+    defaultDeclaredFee: 3000,  // 舊制申報節金／節
+    // 取其高分類（其餘＝整外／推，按日加總、只加一次）
+    takeHighCats: ['微整形', '雷射', 'G28', '增肌減脂', '隔空', '冷凍', '標靶', 'ROOTI講解'],
+    tieWinner: '操作費',        // Q14：平手標示（金額不受影響）
+    zeroKeywords: ['見證代言', '使用公關額度', '補打針劑', '0元單', '見證', '生日禮'],
+    giftReason: '現行優惠贈送',
+    giftTable: [],             // [{item, price, mktCat, finCat, effective}]
+    costRates: {},             // { 分類或品項: 成本% }，只做檢核（Q7）
+    costTolerance: 1,
+    rates: [],                 // [{doctor, effective:'YYYY-MM-DD', cat, rate}]（Q6）
+    referralRates: [           // 美療／保養品推薦（Q11），依日期版本
+      { cat: 'PLT', effective: '2000-01-01', rate: 0.10 },
+      { cat: 'SCE-USC', effective: '2000-01-01', rate: 0.10 },
+      { cat: '實體商品', effective: '2000-01-01', rate: 0.05 },
+      { cat: '實體商品', effective: '2026-04-01', rate: 0.08 },
+      { cat: '療程', effective: '2000-01-01', rate: 0.05 },
+      { cat: '療程', effective: '2026-04-01', rate: 0.08 }
+    ],
+    referralEntity: '美療保養品推薦',
+    doctors: {},               // { 醫師: { contracts:[{effective, type:'new'|'old'}], fee, declaredFee, tier } }
+    tierMatrix: null,          // ★Q12：{ A:{exclude:['雷射']}, ... }；null＝全部計入
+    tax: {
+      nt:  { rate: 0.05,   threshold: 90501, round: 'floor' }, // 代繳國庫
+      nhi: { rate: 0.0211, threshold: 29500, round: 'round' }  // 二代健保
+    },
+    oldContract: { showDeclaredSplit: true }, // ★Q13：只算總額；申報／現金拆分僅供參考
+    scope: 'entityBonus'       // ★Q15：算到各發放主體本月獎金＋代扣試算
+  };
+
+  /* ---------------- 工具 ---------------- */
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function merge(base, over) {
+    var out = clone(base);
+    if (!over) return out;
+    Object.keys(over).forEach(function (k) {
+      var v = over[k];
+      if (v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k])) {
+        out[k] = merge(out[k], v);
+      } else {
+        out[k] = clone(v === undefined ? null : v);
+      }
+    });
+    return out;
+  }
+  function roundTo(x, d) {
+    if (d === null || d === undefined) return x;
+    var p = Math.pow(10, d);
+    return Math.round(x * p + (x >= 0 ? 1e-9 : -1e-9)) / p;
+  }
+  function round0(x) { return roundTo(x, 0); }
+  function num(v) {
+    if (v === null || v === undefined || v === '') return 0;
+    var n = Number(String(v).replace(/[,\s元]/g, ''));
+    return isNaN(n) ? 0 : n;
+  }
+  function normDate(v) {
+    if (!v) return '';
+    var s = String(v).trim().replace(/[.\/]/g, '-');
+    var m = s.match(/^(\d{2,4})-(\d{1,2})-(\d{1,2})/);
+    if (!m) return s;
+    var y = Number(m[1]);
+    if (y < 1911) y += 1911; // 民國年
+    return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  }
+  function toMin(t) {
+    if (t === null || t === undefined || t === '') return null;
+    var m = String(t).trim().match(/(\d{1,2}):(\d{2})/);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  }
+  function normSlot(id) { return id ? String(id).trim().replace(/診$/, '') + '診' : ''; }
+  function ymOf(d) { return normDate(d).slice(0, 7); }
+  function pickVersion(list, date, filterFn) {
+    var best = null;
+    (list || []).forEach(function (r) {
+      if (filterFn && !filterFn(r)) return;
+      var eff = normDate(r.effective);
+      if (eff <= date && (!best || eff >= normDate(best.effective))) best = r;
+    });
+    return best;
+  }
+  function hasKeyword(text, list) {
+    if (!text) return null;
+    for (var i = 0; i < list.length; i++) if (String(text).indexOf(list[i]) >= 0) return list[i];
+    return null;
+  }
+
+  /* ---------------- 規則函式 ---------------- */
+  function slotsFor(cfg, store) {
+    var s = (cfg.sessionSlots.byStore && cfg.sessionSlots.byStore[store]) || cfg.sessionSlots.default;
+    return s.slice().sort(function (a, b) { return toMin(a.start) - toMin(b.start); });
+  }
+  function slotOf(cfg, store, time) {
+    var t = toMin(time);
+    if (t === null) return null;
+    var slots = slotsFor(cfg, store), hit = null;
+    slots.forEach(function (s) { if (t >= toMin(s.start)) hit = s.id; });
+    return hit;
+  }
+  function contractOf(cfg, doctor, date) {
+    var d = cfg.doctors[doctor];
+    if (!d || !d.contracts || !d.contracts.length) return 'new';
+    var v = pickVersion(d.contracts, date);
+    return v ? v.type : d.contracts[0].type;
+  }
+  function feeOf(cfg, doctor) { var d = cfg.doctors[doctor]; return d && d.fee ? d.fee : cfg.defaultFee; }
+  function declaredFeeOf(cfg, doctor) { var d = cfg.doctors[doctor]; return d && d.declaredFee ? d.declaredFee : cfg.defaultDeclaredFee; }
+
+  function unitize(cfg, mins) {
+    if (mins <= cfg.graceMin) return 0;
+    var u = cfg.unitMin;
+    return (cfg.lateRounding === 'ceil' ? Math.ceil(mins / u) : Math.floor(mins / u)) * u;
+  }
+
+  // 班表一列 → 計費時數、節次、節金
+  function billSession(cfg, r) {
+    var notes = [];
+    if (r.leave || /請假/.test(r.remark || '')) return { hours: 0, sessions: 0, fee: 0, notes: ['請假'] };
+    var slot = slotsFor(cfg, r.store).filter(function (s) { return s.id === r.slot; })[0];
+    var st = toMin(r.start) !== null ? toMin(r.start) : (slot ? toMin(slot.start) : null);
+    var en = toMin(r.end) !== null ? toMin(r.end) : (slot ? toMin(slot.end) : null);
+    var hours;
+    if (r.manualHours !== undefined && r.manualHours !== null && r.manualHours !== '') {
+      hours = num(r.manualHours); notes.push('時數人工指定');
+    } else if (st === null || en === null) {
+      hours = 0; notes.push('找不到診次時間');
+    } else {
+      var inn = toMin(r.actualIn), out = toMin(r.actualOut);
+      var late = inn !== null ? Math.max(0, inn - st) : 0;
+      var early = out !== null ? Math.max(0, en - out) : 0;
+      var dl = unitize(cfg, late), de = unitize(cfg, early);
+      if (dl) notes.push('遲到 ' + late + ' 分，扣 ' + dl + ' 分');
+      else if (late) notes.push('遲到 ' + late + ' 分，未扣');
+      if (de) notes.push('早退 ' + early + ' 分，扣 ' + de + ' 分');
+      var di = 0, m, re = /扣\s*([\d.]+)\s*(H|小時|h)/g;
+      while ((m = re.exec(r.remark || '')) !== null) di += Number(m[1]) * 60;
+      if (r.inSessionDeductMin) di += num(r.inSessionDeductMin);
+      if (di) notes.push('診中扣 ' + di + ' 分');
+      hours = Math.max(0, (en - st - dl - de - di) / 60);
+    }
+    var sessions = roundTo(hours / cfg.hoursPerSession, cfg.sessionDecimals);
+    return { hours: roundTo(hours, 4), sessions: sessions, fee: round0(sessions * feeOf(cfg, r.doctor)), notes: notes, start: st, end: en };
+  }
+
+  /* ---------------- 主計算 ---------------- */
+  function compute(input, userCfg) {
+    var cfg = merge(DEFAULT_CONFIG, userCfg || {});
+    var exceptions = [];
+    function ex(level, type, msg, ref) { exceptions.push({ level: level, type: type, msg: msg, ref: ref || '' }); }
+    var takeHigh = {}; cfg.takeHighCats.forEach(function (c) { takeHigh[c] = true; });
+
+    /* 1. 班表 → 每節 */
+    var sessions = [], sessIdx = {};
+    (input.roster || []).forEach(function (raw, i) {
+      var r = Object.assign({}, raw, { date: normDate(raw.date), slot: normSlot(raw.slot) });
+      var b = billSession(cfg, r);
+      var key = [r.doctor, r.store, r.date, r.slot].join('|');
+      if (sessIdx[key] !== undefined) { ex('error', '班表重複', key + ' 重複排班，第二筆不計', 'roster#' + (i + 1)); return; }
+      var row = {
+        doctor: r.doctor, store: r.store, date: r.date, slot: r.slot,
+        contract: contractOf(cfg, r.doctor, r.date),
+        hours: b.hours, sessions: b.sessions, fee: b.fee, perf: 0, ext: 0,
+        pay: 0, winner: '', notes: b.notes.slice(), lines: [], extLines: [], scheduled: true,
+        _start: b.start, _end: b.end, _deducted: /扣\s*[\d.]+\s*(H|小時|h)/.test(r.remark || '') || !!r.inSessionDeductMin
+      };
+      if (r.manualSessions !== undefined && r.manualSessions !== null && r.manualSessions !== '' && num(r.manualSessions) !== b.sessions) {
+        ex('warn', '節次不一致', key + ' 手打節次 ' + r.manualSessions + '，系統計算 ' + b.sessions, 'roster#' + (i + 1));
+      }
+      sessIdx[key] = sessions.length; sessions.push(row);
+    });
+    function sessionFor(doctor, store, date, slot) {
+      var key = [doctor, store, date, slot].join('|');
+      if (sessIdx[key] === undefined) {
+        sessIdx[key] = sessions.length;
+        sessions.push({ doctor: doctor, store: store, date: date, slot: slot, contract: contractOf(cfg, doctor, date),
+          hours: 0, sessions: 0, fee: 0, perf: 0, ext: 0, pay: 0, winner: '', notes: ['無排班'], lines: [], extLines: [], scheduled: false });
+        ex('info', '有劃扣無排班', key + '：無節金，取其高操作費照給', key);
+      }
+      return sessions[sessIdx[key]];
+    }
+
+    /* 2. 操作明細 → 每筆操作費 */
+    var seen = {}, lines = [];
+    (input.ops || []).forEach(function (raw, i) {
+      var o = Object.assign({}, raw);
+      o.date = normDate(o.date);
+      var ref = o.orderNo || ('op#' + (i + 1));
+      var line = {
+        ref: ref, orderNo: o.orderNo || '', lineNo: o.lineNo || '', doctor: o.doctor, store: o.store, cat: o.cat,
+        date: o.date, time: o.time || '', item: o.item || '', cash: num(o.cash), cost: num(o.cost),
+        amount: num(o.cash), rate: null, commission: 0,
+        // 取其高與否：明細可帶 takeHigh（品項主檔「取其高類型」），沒帶時依分類判斷
+        takeHigh: (o.takeHigh === true || o.takeHigh === false) ? o.takeHigh : !!takeHigh[o.cat], slot: '',
+        status: 'included', reason: '', notes: []
+      };
+      lines.push(line);
+      var uk = [o.source || '', o.orderNo || '', o.lineNo || o.item || ''].join('|');
+      if (o.orderNo && seen[uk]) { line.status = 'excluded'; line.reason = '重複明細'; ex('error', '重複明細', uk + ' 重複，第二筆不計', ref); return; }
+      seen[uk] = true;
+      if (!o.doctor) { line.status = 'excluded'; line.reason = '未掛醫師'; ex('warn', '未掛醫師', ref + ' ' + line.item, ref); return; }
+
+      // 0 元分流（BR-08）
+      if (line.cash === 0) {
+        var text = [o.freeReason, o.remark].join(' ');
+        var kw = hasKeyword(text, cfg.zeroKeywords);
+        if (kw) { line.status = 'zero'; line.reason = '0 元不計（' + kw + '）'; return; }
+        if (text.indexOf(cfg.giftReason) >= 0 || !String(text).trim()) {
+          var g = pickVersion(cfg.giftTable, o.date, function (x) { return x.item === line.item; });
+          if (!g) { line.status = 'excluded'; line.reason = '贈送價格表找不到品項'; ex('warn', '贈送無價格', ref + ' ' + line.item, ref); return; }
+          if (g.finCat === '不計') { line.status = 'zero'; line.reason = '贈送品項不計'; return; }
+          line.amount = num(g.price); line.notes.push('贈送換價 ' + g.price);
+          if (g.finCat && g.finCat !== line.cat) line.notes.push('價格表分類對應：' + g.finCat);
+        } else {
+          line.status = 'excluded'; line.reason = '0 元待人工判定'; ex('warn', '0 元待判定', ref + ' ' + (o.remark || ''), ref); return;
+        }
+      }
+
+      // A/B/C 合約別矩陣（★Q12）
+      var doc = cfg.doctors[o.doctor];
+      if (cfg.tierMatrix && doc && doc.tier && cfg.tierMatrix[doc.tier]) {
+        var exc = cfg.tierMatrix[doc.tier].exclude || [];
+        if (exc.indexOf(o.cat) >= 0) { line.status = 'excluded'; line.reason = '合約別 ' + doc.tier + ' 不計此分類'; return; }
+      }
+
+      // 抽成%（醫師 × 版本 × 分類，依執行日）
+      var rv = pickVersion(cfg.rates, o.date, function (r) { return r.doctor === o.doctor && r.cat === o.cat; });
+      if (!rv) { line.status = 'excluded'; line.reason = '無抽成設定'; ex('error', '無抽成設定', o.doctor + '／' + o.cat + '／' + o.date, ref); return; }
+      line.rate = Number(rv.rate); line.rateVersion = normDate(rv.effective);
+
+      // 成本檢核（Q7：以匯入成本為準，對照成本率表）
+      var cr = cfg.costRates[line.item] !== undefined ? cfg.costRates[line.item] : cfg.costRates[o.cat];
+      if (cr !== undefined && line.amount > 0) {
+        var expect = round0(line.amount * cr);
+        if (Math.abs(expect - line.cost) > cfg.costTolerance) ex('warn', '成本不符', ref + ' 匯入成本 ' + line.cost + '，成本率表推算 ' + expect, ref);
+      }
+      line.commission = round0((line.amount - line.cost) * line.rate);
+
+      // 歸節
+      if (line.takeHigh) {
+        var sl = o.manualSlot ? normSlot(o.manualSlot) : slotOf(cfg, o.store, o.time);
+        if (!sl) { line.status = 'excluded'; line.reason = '早於第一診或無時間，待人工指定診次'; ex('warn', '無法歸節', ref + ' ' + (o.time || '無時間'), ref); return; }
+        line.slot = sl;
+        var s = sessionFor(o.doctor, o.store, o.date, sl);
+        s.perf += line.commission; s.lines.push(ref);
+      } else {
+        line.slot = slotOf(cfg, o.store, o.time) || '';
+        line.dayExt = true;
+      }
+    });
+
+    /* 3. 整外／推：按日加總，加在當日第一節 */
+    var dayExt = {};
+    lines.forEach(function (l) {
+      if (l.status !== 'included' || !l.dayExt) return;
+      var k = [l.doctor, l.store, l.date].join('|');
+      (dayExt[k] = dayExt[k] || { sum: 0, refs: [], lines: [] }).sum += l.commission;
+      dayExt[k].refs.push(l.ref); dayExt[k].lines.push(l);
+    });
+    Object.keys(dayExt).forEach(function (k) {
+      var p = k.split('|');
+      var day = sessions.filter(function (s) { return s.doctor === p[0] && s.store === p[1] && s.date === p[2]; });
+      var slotOrder = slotsFor(cfg, p[1]).map(function (s) { return s.id; });
+      day.sort(function (a, b) { return slotOrder.indexOf(a.slot) - slotOrder.indexOf(b.slot); });
+      var target = day[0] || sessionFor(p[0], p[1], p[2], '（當日）');
+      target.ext += dayExt[k].sum; target.extLines = target.extLines.concat(dayExt[k].refs);
+      // 診中整外未扣時提示
+      dayExt[k].lines.forEach(function (l) {
+        var t = toMin(l.time); if (t === null) return;
+        day.forEach(function (s) {
+          if (s._start !== undefined && s._start !== null && t >= s._start && t < s._end && !s._deducted && s.sessions > 0) {
+            if (cfg.inSessionDeduct === 'auto') {
+              var feeUnit = round0(feeOf(cfg, s.doctor) / cfg.hoursPerSession * (cfg.unitMin / 60));
+              s.fee = Math.max(0, s.fee - feeUnit); s.notes.push('診中整外自動扣 ' + feeUnit);
+            } else {
+              ex('warn', '診中整外未扣時', l.ref + ' 在 ' + s.slot + ' 看診時段內，班表未註記扣時', l.ref);
+            }
+          }
+        });
+      });
+    });
+
+    /* 4. 每節取其高 */
+    sessions.forEach(function (s) {
+      var win = s.perf > s.fee ? '操作費' : (s.perf < s.fee ? '節金' : cfg.tieWinner);
+      s.winner = win;
+      s.pay = (s.perf < s.fee ? s.fee : s.perf) + s.ext;
+      delete s._start; delete s._end; delete s._deducted;
+    });
+    var slotRank = function (st, id) { var i = slotsFor(cfg, st).map(function (x) { return x.id; }).indexOf(id); return i < 0 ? 99 : i; };
+    sessions.sort(function (a, b) {
+      return (a.doctor + a.store + a.date).localeCompare(b.doctor + b.store + b.date) || slotRank(a.store, a.slot) - slotRank(b.store, b.slot);
+    });
+
+    /* 5. 月彙總（醫師 × 診所） */
+    var monthly = {}, ord = [];
+    sessions.forEach(function (s) {
+      var k = s.doctor + '|' + s.store;
+      if (!monthly[k]) { monthly[k] = { doctor: s.doctor, store: s.store, contract: s.contract, sessions: 0, hours: 0, feeTotal: 0, perfTotal: 0, extTotal: 0, pay: 0, count: 0, winFee: 0, winPerf: 0 }; ord.push(k); }
+      var m = monthly[k];
+      m.sessions = roundTo(m.sessions + s.sessions, 4); m.hours = roundTo(m.hours + s.hours, 4);
+      m.feeTotal += s.fee; m.perfTotal += s.perf; m.extTotal += s.ext; m.pay += s.pay; m.count++;
+      if (s.contract === 'old') m.contract = 'old';
+      if (s.winner === '節金') m.winFee++; else m.winPerf++;
+    });
+    var monthlyArr = ord.map(function (k) {
+      var m = monthly[k];
+      m.achievement = m.feeTotal ? roundTo((m.perfTotal + m.extTotal) / m.feeTotal, 4) : null; // Q5 達成率
+      return m;
+    });
+
+    /* 6. 美療／保養品推薦 */
+    var referrals = (input.referrals || []).map(function (raw) {
+      var r = { doctor: raw.doctor, store: raw.store, date: normDate(raw.date), cat: raw.cat, item: raw.item || '', price: num(raw.price) };
+      var v = pickVersion(cfg.referralRates, r.date, function (x) { return x.cat === r.cat; });
+      if (!v) { r.rate = null; r.commission = 0; r.status = 'excluded'; ex('error', '推薦無比例', r.doctor + '／' + r.cat + '／' + r.date); return r; }
+      r.rate = v.rate; r.commission = round0(r.price * v.rate); r.status = 'included';
+      return r;
+    });
+    var months = {};
+    sessions.forEach(function (s) { months[ymOf(s.date)] = 1; });
+    var period = input.period || Object.keys(months).sort().pop() || '';
+    var refInPeriod = referrals.filter(function (r) { return !period || ymOf(r.date) === period; });
+    referrals.forEach(function (r) { r.inPeriod = !period || ymOf(r.date) === period; });
+
+    /* 7. 發放主體與代扣試算（Q4/Q15） */
+    function withhold(total) {
+      function one(t) {
+        if (total < t.threshold) return 0;
+        var v = total * t.rate;
+        return t.round === 'floor' ? Math.floor(v + 1e-9) : round0(v);
+      }
+      var nt = one(cfg.tax.nt), nhi = one(cfg.tax.nhi);
+      return { nt: nt, nhi: nhi, net: total - nt - nhi };
+    }
+    var adj = input.adjustments || [];
+    function adjFor(doctor, entity, type) {
+      return adj.filter(function (a) { return a.doctor === doctor && a.entity === entity && a.type === type; })
+        .reduce(function (t, a) { return t + num(a.amount); }, 0);
+    }
+    var statements = [];
+    monthlyArr.forEach(function (m) {
+      var plus = adjFor(m.doctor, m.store, '補發'), minus = adjFor(m.doctor, m.store, '扣回');
+      var total = m.pay + plus - minus, w = withhold(total);
+      statements.push({ entity: m.store, doctor: m.doctor, kind: 'clinic', contract: m.contract, bonus: m.pay, plus: plus, minus: minus, total: total, nt: w.nt, nhi: w.nhi, net: w.net });
+    });
+    var refByDoc = {};
+    refInPeriod.forEach(function (r) { if (r.status === 'included') refByDoc[r.doctor] = (refByDoc[r.doctor] || 0) + r.commission; });
+    Object.keys(refByDoc).forEach(function (d) {
+      var plus = adjFor(d, cfg.referralEntity, '補發'), minus = adjFor(d, cfg.referralEntity, '扣回');
+      var total = refByDoc[d] + plus - minus, w = withhold(total);
+      statements.push({ entity: cfg.referralEntity, doctor: d, kind: 'referral', contract: '', bonus: refByDoc[d], plus: plus, minus: minus, total: total, nt: w.nt, nhi: w.nhi, net: w.net });
+    });
+
+    /* 8. 舊制 10 日／20 日（★Q13） */
+    var oldPay = monthlyArr.filter(function (m) { return m.contract === 'old'; }).map(function (m) {
+      var declared = round0(m.sessions * declaredFeeOf(cfg, m.doctor));
+      return { doctor: m.doctor, store: m.store, day10: m.feeTotal, declared: cfg.oldContract.showDeclaredSplit ? declared : null,
+        cash: cfg.oldContract.showDeclaredSplit ? m.feeTotal - declared : null, day20: m.pay - m.feeTotal };
+    });
+
+    return {
+      version: cfg.version, period: period, config: cfg,
+      sessions: sessions, lines: lines, monthly: monthlyArr, referrals: referrals,
+      statements: statements, oldContract: oldPay, exceptions: exceptions,
+      totals: {
+        bonus: statements.reduce(function (t, s) { return t + s.total; }, 0),
+        net: statements.reduce(function (t, s) { return t + s.net; }, 0),
+        exceptions: exceptions.length
+      }
+    };
+  }
+
+  var api = {
+    version: 'v0.4', DEFAULT_CONFIG: DEFAULT_CONFIG, compute: compute,
+    util: { normDate: normDate, toMin: toMin, roundTo: roundTo, slotOf: function (cfg, store, t) { return slotOf(merge(DEFAULT_CONFIG, cfg), store, t); },
+      billSession: function (cfg, r) { return billSession(merge(DEFAULT_CONFIG, cfg), r); } }
+  };
+  root.DRB_ENGINE = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
+
+</script>
+<script>
 /* =============================================================================
    0. 共用工具
    ============================================================================= */
@@ -232,22 +645,24 @@ function closeModal(){ const m=$('#modal'); m.classList.add('hidden'); m.classLi
    1. 示範資料（全部虛構，不含任何真實人員、顧客或金額）
    RD：正式版改由 API 取得；本區塊上線前整段移除。
    ============================================================================= */
-const PERIOD = '2026-11';
+let PERIOD = '2026-11';
 const STORES = ['星和台北診所','星和桃園診所','星和台中診所'];
-const SESSIONS = [ {code:'AM',name:'早診',start:'09:00',end:'12:00'}, {code:'PM',name:'午診',start:'14:00',end:'17:00'}, {code:'EV',name:'晚診',start:'18:00',end:'21:00'} ];
+// v0.4 統一診次（Q2）：執行時間 ≥ 該診開始時間即歸該診；可在「計算參數」調整
+const SESSIONS = [ {code:'早診',name:'早診',start:'10:00',end:'12:00'}, {code:'午1診',name:'午1診',start:'12:00',end:'15:00'}, {code:'午2診',name:'午2診',start:'15:00',end:'18:00'}, {code:'晚診',name:'晚診',start:'18:00',end:'21:00'} ];
+const SESSIONS_DEFAULT = JSON.parse(JSON.stringify(SESSIONS));
 
 // 分類樹：大類 > 小類 >（廠牌）；maxType：max＝取其高、nomax＝不取其高（整外）、ref＝僅推薦
 const ITEMS = [
   {code:'IT001',name:'玻尿酸 1CC',alias:['玻尿酸1cc','HA 1CC'],l1:'微整形',l2:'填充',brand:'',maxType:'max',needsDoctor:true,referral:false},
   {code:'IT002',name:'肉毒 50U',alias:['肉毒桿菌50U'],l1:'微整形',l2:'肉毒',brand:'',maxType:'max',needsDoctor:true,referral:false},
   {code:'IT003',name:'皮秒雷射（A 廠）',alias:['PICO-A','皮秒A'],l1:'雷射',l2:'皮秒',brand:'A 廠',maxType:'max',needsDoctor:true,referral:false},
-  {code:'IT004',name:'冷凍減脂',alias:['冷凍溶脂','酷塑'],l1:'雷射',l2:'冷凍',brand:'',maxType:'max',needsDoctor:true,referral:false},
-  {code:'IT005',name:'增肌減脂（驅動）',alias:['增肌減脂','EM 增肌'],l1:'雷射',l2:'驅動',brand:'',maxType:'max',needsDoctor:true,referral:false},
+  {code:'IT004',name:'冷凍減脂',alias:['冷凍溶脂','酷塑'],l1:'冷凍',l2:'冷凍',brand:'',maxType:'max',needsDoctor:true,referral:false},
+  {code:'IT005',name:'增肌減脂（驅動）',alias:['增肌減脂','EM 增肌'],l1:'增肌減脂',l2:'驅動',brand:'',maxType:'max',needsDoctor:true,referral:false},
   {code:'IT006',name:'音波拉提 300 發',alias:['音波300'],l1:'電音波',l2:'音波',brand:'',maxType:'nomax',needsDoctor:true,referral:false,unit:'發'},
   {code:'IT007',name:'電波拉提 600 發',alias:['電波600'],l1:'電音波',l2:'電波',brand:'',maxType:'nomax',needsDoctor:true,referral:false,unit:'發'},
-  {code:'IT008',name:'猛健樂 5mg',alias:['MJ 5mg'],l1:'藥品',l2:'減重藥品',brand:'',maxType:'ref',needsDoctor:false,referral:true},
-  {code:'IT009',name:'美白點滴（單）',alias:['美白點滴'],l1:'美白點滴',l2:'點滴',brand:'',maxType:'ref',needsDoctor:false,referral:true},
-  {code:'IT010',name:'美學院保養組',alias:['保養組'],l1:'美學院',l2:'保養品',brand:'',maxType:'ref',needsDoctor:false,referral:true},
+  {code:'IT008',name:'猛健樂 5mg',alias:['MJ 5mg'],l1:'藥品',l2:'減重藥品',brand:'',maxType:'ref',needsDoctor:false,referral:true,refCat:'實體商品'},
+  {code:'IT009',name:'美白點滴（單）',alias:['美白點滴'],l1:'美白點滴',l2:'點滴',brand:'',maxType:'ref',needsDoctor:false,referral:true,refCat:'療程'},
+  {code:'IT010',name:'美學院保養組',alias:['保養組'],l1:'美學院',l2:'保養品',brand:'',maxType:'ref',needsDoctor:false,referral:true,refCat:'實體商品'},
   {code:'IT011',name:'雙眼皮手術',alias:[],l1:'手術',l2:'眼整形',brand:'',maxType:'max',needsDoctor:true,referral:false,surgery:true},
 ];
 const itemByCode = Object.fromEntries(ITEMS.map(i=>[i.code,i]));
@@ -257,8 +672,8 @@ let COSTS = [ {item:'IT006',type:'pct',value:35,ver:'v1',from:'2026-01-01'}, {it
 // 0 元對照表
 // 0 元對照規則：條件＝品項（空白＝任何品項）、訂單備註包含（關鍵字）、免單原因；至少填一個。
 // 多條命中時取「條件最多（最明確）」的一條，同分取排序在前者。RD：條件比對在後端計算服務執行。
-let ZERO_MAP = [ {item:'IT003',remark:'',free:'',amount:2000,note:'買 POT 送皮秒'}, {item:'IT001',remark:'',free:'',amount:5000,note:'買再生療程送注射'}, {item:'IT002',remark:'',free:'',amount:6000,note:'展場預購贈送'},
-  {item:'',remark:'生日禮',free:'',amount:3000,note:'示範：備註含「生日禮」，任何品項帶 3,000'}, {item:'IT003',remark:'',free:'現行優惠贈送',amount:2500,note:'示範：皮秒＋免單原因「現行優惠贈送」帶 2,500'} ];
+// v0.4：一般贈送改查「贈送療程價格表」（GIFT_TABLE）；本表只留「備註／免單原因」特例規則，命中時優先於價格表
+let ZERO_MAP = [ {item:'IT002',remark:'展場預購',free:'',amount:6000,note:'示範特例：備註含「展場預購」的肉毒帶 6,000'} ];
 function zeroMapMatch(line){
   const rem=line.remark||'', fr=line.free||'';
   const hits=ZERO_MAP.map((z,i)=>({z,i,n:(z.item?1:0)+(z.remark?1:0)+(z.free?1:0)})).filter(({z,n})=>n>0&&(!z.item||z.item===line.item)&&(!z.remark||rem.includes(z.remark))&&(!z.free||z.free===fr));
@@ -267,23 +682,52 @@ function zeroMapMatch(line){
 function zeroCond(z){ return [z.item?`品項 ${itemByCode[z.item]?.name||z.item}`:'',z.remark?`備註含「${z.remark}」`:'',z.free?`免單原因「${z.free}」`:''].filter(Boolean).join('＋'); }
 // 關鍵字維護（Q9 決議：要有維護頁；命中不帶金額者不帶對照表金額）
 let KEYWORDS = [
-  {id:'K1',word:'0元單',type:'noamt'},{id:'K2',word:'見證',type:'noamt'},
-  {id:'K3',word:'補打',type:'suggest',suggest:'不給'},{id:'K4',word:'生日禮',type:'suggest',suggest:'不給'},
-  {id:'K5',word:'活動抽獎',type:'suggest',suggest:'不給'},{id:'K6',word:'消腫',type:'suggest',suggest:'不給'},
+  {id:'K1',word:'0元單',type:'noamt'},{id:'K2',word:'見證',type:'noamt'},{id:'K7',word:'見證代言',type:'noamt'},{id:'K8',word:'使用公關額度',type:'noamt'},
+  {id:'K9',word:'補打針劑',type:'noamt'},{id:'K4',word:'生日禮',type:'noamt'},
+  {id:'K3',word:'補打',type:'suggest',suggest:'不給'},{id:'K5',word:'活動抽獎',type:'suggest',suggest:'不給'},{id:'K6',word:'消腫',type:'suggest',suggest:'不給'},
 ];
 // 免單原因分流（Q20，待財務確認）：map＝帶對照表、none＝不給、exclude＝排除
 let FREE_ROUTE = [ {reason:'現行優惠贈送',route:'map'},{reason:'見證代言',route:'none'},{reason:'使用公關額度',route:'none'},{reason:'補打針劑',route:'none'},{reason:'手術贈送',route:'exclude'} ];
+// 贈送療程價格表（v0.4，取代原 0 元對照表的「品項 → 金額」）：0 元且免單原因「現行優惠贈送」或無備註時，依品項＋執行日取價格
+// cat＝對應財務分類；「不計」＝贈送不計操作費。RD：表 gift_price（item, price, fin_cat, effective_from）。
+let GIFT_TABLE = [
+  {item:'IT003',price:2200,cat:'雷射',from:'2026-11-01',note:'示範：皮秒 A 廠贈送價'},
+  {item:'IT001',price:5000,cat:'微整形',from:'2026-11-01',note:'示範：玻尿酸贈送價'},
+  {item:'IT002',price:3500,cat:'微整形',from:'2026-11-01',note:'示範：肉毒 50U 贈送價'},
+  {item:'IT010',price:800,cat:'不計',from:'2026-11-01',note:'示範：保養品贈送不計'},
+];
+// 計算參數（v0.4）。★＝待財務／醫美銷售處確認的暫定值，回覆後只改這裡（或「計算參數」頁），不改程式。
+let CFG = {
+  hoursPerSession:3,
+  sessionDecimals:2,          // ★Q1 節次四捨五入小數位（Excel 2 位；null＝不進位精算）
+  lateRounding:'floor',       // ★Q1 遲到早退扣時：floor＝Excel（以 30 分為單位捨去）；ceil＝無條件進位
+  graceMin:15, unitMin:30,
+  inSessionDeduct:'remark',   // 診中整外扣時：remark＝依班表備註「扣0.5H」；auto＝自動扣 1 單位
+  tieWinner:'操作費',
+  defaultDeclaredFee:3000,    // ★Q13 舊制申報節金／節（僅供參考拆分）
+  showDeclaredSplit:true,     // ★Q13
+  tierOn:false,               // ★Q12 A/B/C 合約別矩陣（關＝全部分類計入）
+  tierMatrix:{A:{exclude:[]},B:{exclude:['雷射']},C:{exclude:['雷射','冷凍']}}, // 示範值，待財務提供
+  tax:{nt:{rate:0.05,threshold:90501,round:'floor'}, nhi:{rate:0.0211,threshold:29500,round:'round'}},
+  referralRates:[
+    {cat:'PLT',effective:'2000-01-01',rate:0.10},{cat:'SCE-USC',effective:'2000-01-01',rate:0.10},
+    {cat:'實體商品',effective:'2000-01-01',rate:0.05},{cat:'實體商品',effective:'2026-04-01',rate:0.08},
+    {cat:'療程',effective:'2000-01-01',rate:0.05},{cat:'療程',effective:'2026-04-01',rate:0.08}],
+  referralEntity:'美療保養品推薦',
+  scope:'各發放主體本月獎金＋代扣試算（不含勞健保、上架費）' // ★Q15
+};
+const CFG_DEFAULT = JSON.parse(JSON.stringify(CFG));
 
 // 醫師（姓名為虛構，畫面預設遮罩）
 let DOCTORS = [
   {id:'D01',name:'林品安',status:'在職',contracts:[{from:'2026-01-01',type:'old'}],fee:6000,confirmed:true,
-   rates:[{level:'大類',key:'微整形',pct:20},{level:'大類',key:'雷射',pct:25},{level:'小類',key:'冷凍',pct:10},{level:'小類',key:'驅動',pct:5},{level:'大類',key:'電音波',pct:30},{level:'推薦',key:'*',pct:5}],
+   tier:'A',rates:[{level:'大類',key:'微整形',pct:20},{level:'大類',key:'雷射',pct:25},{level:'大類',key:'冷凍',pct:10},{level:'大類',key:'增肌減脂',pct:5},{level:'大類',key:'電音波',pct:30},{level:'推薦',key:'*',pct:5}],
    versions:[{v:'v1',from:'2026-01-01',by:'王*婷',approver:'財務主管 陳*華',note:'新進設定'}]},
   {id:'D02',name:'張宇恆',status:'在職',contracts:[{from:'2026-01-01',type:'new'}],fee:5000,confirmed:true,
-   rates:[{level:'大類',key:'微整形',pct:22},{level:'大類',key:'雷射',pct:25},{level:'小類',key:'冷凍',pct:10},{level:'品項',key:'IT003',pct:28},{level:'大類',key:'電音波',pct:30},{level:'推薦',key:'*',pct:5}],
+   tier:'B',rates:[{level:'大類',key:'微整形',pct:22},{level:'大類',key:'雷射',pct:25},{level:'大類',key:'雷射',pct:28,from:'2026-11-15'},{level:'大類',key:'冷凍',pct:10},{level:'大類',key:'增肌減脂',pct:5},{level:'大類',key:'電音波',pct:30},{level:'推薦',key:'*',pct:5}],
    versions:[{v:'v1',from:'2025-06-01',by:'王*婷',approver:'財務主管 陳*華',note:'新約'},{v:'v2',from:'2026-01-01',by:'王*婷',approver:'財務主管 陳*華',note:'皮秒 A 廠調為 28%'}]},
   {id:'D03',name:'陳思妤',status:'在職',contracts:[{from:'2026-01-01',type:'old'},{from:'2026-11-04',type:'new'}],fee:5000,confirmed:true,
-   rates:[{level:'大類',key:'微整形',pct:20},{level:'大類',key:'雷射',pct:25},{level:'大類',key:'電音波',pct:30},{level:'推薦',key:'*',pct:5}],
+   tier:'A',rates:[{level:'大類',key:'微整形',pct:20},{level:'大類',key:'雷射',pct:25},{level:'大類',key:'電音波',pct:30},{level:'推薦',key:'*',pct:5}],
    versions:[{v:'v1',from:'2026-01-01',by:'王*婷',approver:'財務主管 陳*華',note:'舊約'},{v:'v2',from:'2026-11-04',by:'王*婷',approver:'財務主管 陳*華',note:'11/04 起轉新約'}]},
   {id:'D04',name:'黃柏翰',status:'離職',leftOn:'2026-10-31',contracts:[{from:'2025-01-01',type:'old'}],fee:3000,confirmed:true,
    rates:[{level:'大類',key:'微整形',pct:18}],versions:[{v:'v1',from:'2025-01-01',by:'王*婷',approver:'財務主管 陳*華',note:''}]},
@@ -292,13 +736,15 @@ const docById = id => DOCTORS.find(d=>d.id===id);
 
 // 班表（含代班註記）與打卡
 let SCHEDULE = [
-  {id:'S1',doctor:'D01',store:STORES[0],date:'2026-11-03',session:'AM',start:'09:00',end:'12:00',in:'08:55',out:'12:05'},
-  {id:'S2',doctor:'D01',store:STORES[0],date:'2026-11-03',session:'PM',start:'14:00',end:'17:00',in:'14:20',out:'17:01',inclinic:false},
-  {id:'S3',doctor:'D02',store:STORES[1],date:'2026-11-03',session:'PM',start:'15:00',end:'17:00',in:'14:58',out:'17:02'},
-  {id:'S4',doctor:'D02',store:STORES[1],date:'2026-11-04',session:'EV',start:'18:00',end:'21:00',in:'18:31',out:'20:40'},
-  {id:'S5',doctor:'D03',store:STORES[2],date:'2026-11-03',session:'AM',start:'09:00',end:'12:00',in:'09:05',out:'12:00'},
-  {id:'S6',doctor:'D03',store:STORES[2],date:'2026-11-05',session:'AM',start:'09:00',end:'12:00',in:'08:59',out:'12:00'},
-  {id:'S7',doctor:'D03',store:STORES[2],date:'2026-11-05',session:'PM',start:'14:00',end:'17:00',in:null,out:null},
+  {id:'S1',doctor:'D01',store:STORES[0],date:'2026-11-03',session:'早診',start:'10:00',end:'12:00',in:'09:55',out:'12:05'},
+  {id:'S2',doctor:'D01',store:STORES[0],date:'2026-11-03',session:'午2診',start:'15:00',end:'18:00',in:'15:36',out:'18:01',remark:'15:50-16:20 音波 扣0.5H'},
+  {id:'S8',doctor:'D01',store:STORES[0],date:'2026-11-04',session:'午1診',start:'12:00',end:'15:00',in:'11:58',out:'15:00'},
+  {id:'S9',doctor:'D01',store:STORES[0],date:'2026-11-06',session:'午1診',start:'12:00',end:'15:00',in:null,out:null,remark:'請假',leave:true},
+  {id:'S3',doctor:'D02',store:STORES[1],date:'2026-11-03',session:'午2診',start:'15:00',end:'17:00',in:'14:58',out:'17:02'},
+  {id:'S4',doctor:'D02',store:STORES[1],date:'2026-11-04',session:'晚診',start:'18:00',end:'21:00',in:'18:31',out:'20:40'},
+  {id:'S5',doctor:'D03',store:STORES[2],date:'2026-11-03',session:'早診',start:'10:00',end:'12:00',in:'10:05',out:'12:00'},
+  {id:'S6',doctor:'D03',store:STORES[2],date:'2026-11-05',session:'早診',start:'10:00',end:'12:00',in:'09:59',out:'12:00'},
+  {id:'S7',doctor:'D03',store:STORES[2],date:'2026-11-05',session:'午2診',start:'15:00',end:'18:00',in:null,out:null},
 ];
 
 // 劃扣明細（標準格式；金額為列總額，不乘數量 → PRD BR-08 / C17）
@@ -307,15 +753,15 @@ let LINES = [
   {id:'L001',order:'O26110301',member:'S2512345',cust:'陳品妤',doctor:'D01',store:STORES[0],at:'2026-11-03 10:10',item:'IT003',qty:1,cash:8000,stored:0,bonus:0,remark:'',free:''},
   {id:'L002',order:'O26110302',member:'S2523456',cust:'李承恩',doctor:'D01',store:STORES[0],at:'2026-11-03 10:40',item:'IT004',qty:1,cash:6000,stored:0,bonus:0,remark:'',free:''},
   {id:'L003',order:'O26110303',member:'S2534567',cust:'王郁婷',doctor:'D01',store:STORES[0],at:'2026-11-03 11:20',item:'IT001',qty:1,cash:0,stored:0,bonus:0,remark:'',free:'現行優惠贈送'},
-  // D01 11/03 午診：遲到 20 分；看診中打音波；微整 30,000；0 元補打
-  {id:'L004',order:'O26110304',member:'S2545678',cust:'張雅筑',doctor:'D01',store:STORES[0],at:'2026-11-03 15:00',item:'IT001',qty:6,cash:30000,stored:0,bonus:0,remark:'',free:''},
-  {id:'L005',order:'O26110305',member:'S2556789',cust:'劉冠廷',doctor:'D01',store:STORES[0],at:'2026-11-03 15:30',item:'IT006',qty:300,cash:100000,stored:0,bonus:0,remark:'',free:''},
+  // D01 11/03 午2診：遲到 36 分（扣 30 分）；看診中打音波（班表已註記扣 0.5H）；微整 30,000；0 元補打
+  {id:'L004',order:'O26110304',member:'S2545678',cust:'張雅筑',doctor:'D01',store:STORES[0],at:'2026-11-03 15:50',item:'IT001',qty:6,cash:30000,stored:0,bonus:0,remark:'',free:''},
+  {id:'L005',order:'O26110305',member:'S2556789',cust:'劉冠廷',doctor:'D01',store:STORES[0],at:'2026-11-03 16:00',item:'IT006',qty:300,cash:100000,stored:0,bonus:0,remark:'',free:''},
   {id:'L006',order:'O26110306',member:'S2567890',cust:'吳欣怡',doctor:'D01',store:STORES[0],at:'2026-11-03 16:10',item:'IT002',qty:1,cash:0,stored:0,bonus:0,remark:'客人不滿意補打',free:''},
   // D02
   {id:'L007',order:'O26110307',member:'S2578901',cust:'蔡佳蓉',doctor:'D02',store:STORES[1],at:'2026-11-03 15:20',item:'IT003',qty:10,cash:0,stored:12000,bonus:3000,remark:'',free:''},
   {id:'L008',order:'O26110308',member:'S2589012',cust:'鄭宇翔',doctor:'D02',store:STORES[1],at:'2026-11-03 16:30',item:'IT005',qty:1,cash:3999,stored:0,bonus:0,remark:'',free:''},
   {id:'L009',order:'O26110309',member:'S2590123',cust:'許芷涵',doctor:'D02',store:STORES[1],at:'2026-11-04 19:00',item:'IT001',qty:1,cash:0,stored:0,bonus:0,remark:'見證拍攝',free:'見證代言'},
-  {id:'L010',order:'O26110310',member:'S2501234',cust:'楊子萱',doctor:'D02',store:STORES[1],at:'2026-11-04 22:10',item:'IT002',qty:1,cash:9800,stored:0,bonus:0,remark:'',free:'',note:'補扣11/4'},
+  {id:'L010',order:'O26110310',member:'S2501234',cust:'楊子萱',doctor:'D02',store:STORES[1],at:'2026-11-05 09:20',item:'IT002',qty:1,cash:9800,stored:0,bonus:0,remark:'',free:'',note:'補扣11/4'},
   {id:'L011',order:'O26110311',member:'S2512346',cust:'周承翰',doctor:'D02',store:STORES[1],at:'2026-11-04 19:40',item:'IT002',qty:1,cash:-9800,stored:0,bonus:0,remark:'',free:'',reversal:true},
   // D03（11/04 起轉新約）
   {id:'L012',order:'O26110312',member:'S2523457',cust:'林怡君',doctor:'D03',store:STORES[2],at:'2026-11-03 10:00',item:'IT001',qty:2,cash:12000,stored:0,bonus:0,remark:'',free:''},
@@ -381,6 +827,7 @@ const PERMS = {
   exclude:  {R4:A('view','edit'),R3:A('view'),R5:A('view','edit'),R9:A('view')},
   doctors:  {R2:A('view','edit','submit','sensitive'),R3:A('view','approve','sensitive'),R4:A('view'),R6:A('view'),R1:A('view')},
   master:   {R2b:A('view','edit','submit','dl'),R3:A('view','approve','dl'),R4:A('view','edit'),R1:A('view')},
+  params:   {R4:A('view','edit'),R3:A('view','edit'),R2:A('view'),R1:A('view')},
   approvals:{R7:A('view','approve'),R3:A('view','approve'),R2:A('view'),R2b:A('view'),R4:A('view'),R1:A('view'),R8:A('view','approve')},
   closing:  {R4:A('view','submit','dl'),R3:A('view','approve','close','dl'),R2:A('view')},
   dashboard:{R3:A('view','dl'),R4:A('view','dl'),R7:A('view','dl'),R5:A('view'),R9:A('view','dl'),R2:A('view'),R2b:A('view'),R6:A('view','dl'),R1:A('view'),R8:A('view')}, // 每個角色都有首頁儀表板；資料依角色範圍過濾（醫師本人、管轄店）
@@ -466,20 +913,27 @@ function renderRevealBadge(){
 }
 
 /* =============================================================================
-   4. 計算引擎（PRD 第 8 章 BR-01～BR-20 的參考實作）
-   RD：建議移植為後端計算服務，並以 PRD 第 14 章驗收條件撰寫單元測試。
+   4. 計算引擎串接（v0.4）
+   計算規則在上方內嵌的 DRB_ENGINE（與 web/engine_v04.js 同一份，RD 移植與單元測試用）。
+   這裡只做「原型資料 → 引擎輸入 → 畫面欄位」的轉接，以及引擎之前的白名單／0 元分流。
+   RD：正式版由後端計算服務執行同一套規則，前端只顯示結果。
    ============================================================================= */
+const catKey = (lv,key) => lv==='大類' ? key : `${lv}:${key}`;
+function giftFor(item, date){ let best=null; GIFT_TABLE.forEach(g=>{ if(g.item===item && (g.from||'2000-01-01')<=date && (!best||(g.from||'')>=(best.from||''))) best=g; }); return best; }
 const engine = {
   contractOn(doc, date){ let t=doc.contracts[0].type; doc.contracts.forEach(c=>{ if(date>=c.from) t=c.type; }); return t; },
-  // BR-10：命中優先序 品項 > 廠牌 > 小類 > 大類；全無 → null（列「無 % 設定」）
-  rateFor(doc, item, rates){
-    rates = rates || doc.rates;
+  // 抽成命中：品項 > 廠牌 > 小類 > 大類（大類＝財務品項分類），同一層依執行日取生效版本；全無 → null
+  rateFor(doc, item, rates, date){
+    rates = rates || doc.rates; date = date || '9999-12-31';
     const order=[['品項',item.code],['廠牌',item.brand],['小類',item.l2],['大類',item.l1]];
-    for(const [lv,key] of order){ if(!key) continue; const r=rates.find(x=>x.level===lv&&x.key===key); if(r) return {pct:r.pct, level:lv, key}; }
+    for(const [lv,key] of order){ if(!key) continue;
+      const vs=rates.filter(x=>x.level===lv&&x.key===key&&(x.from||'2000-01-01')<=date).sort((a,b)=>(b.from||'').localeCompare(a.from||''));
+      if(vs.length) return {pct:vs[0].pct, level:lv, key, from:vs[0].from||'', cat:catKey(lv,key)}; }
     return null;
   },
-  refRate(doc){ const r=doc.rates.find(x=>x.level==='推薦'); return r?r.pct:5; },
-  // BR-08：0 元分流
+  refRate(doc){ const r=doc.rates.find(x=>x.level==='推薦'); return r?r.pct:''; }, // v0.3 舊欄位，v0.4 起推薦改依分類比例（見計算參數）
+  refCat(item){ return item.refCat || (item.l1==='療程'?'療程':'實體商品'); },
+  // 0 元分流：不帶金額關鍵字／免單原因 → 特例規則 → 贈送療程價格表 → 人工判定
   zeroRoute(line){
     const text=(line.remark||'')+' '+(line.free||'');
     const hitNo=KEYWORDS.find(k=>k.type==='noamt'&&text.includes(k.word));
@@ -488,95 +942,145 @@ const engine = {
     if(fr&&fr.route==='none') return {route:'none',why:`免單原因「${fr.reason}」→ 不給`};
     if(fr&&fr.route==='exclude') return {route:'exclude',why:`免單原因「${fr.reason}」→ 排除`};
     const mm=zeroMapMatch(line);
-    if(mm&&(mm.remark||mm.free)) return {route:'map',amount:mm.amount,why:`命中 0 元對照（${zeroCond(mm)}）${fmt(mm.amount)}（${mm.note}）`};
+    if(mm&&(mm.remark||mm.free)) return {route:'map',amount:mm.amount,why:`命中 0 元特例規則（${zeroCond(mm)}）${fmt(mm.amount)}（${mm.note}）`};
     if((fr&&fr.route==='map') || (!line.remark && !line.free)){
-      const m=mm;
-      return m?{route:'map',amount:m.amount,why:`帶 0 元對照表（${zeroCond(m)}）${fmt(m.amount)}（${m.note}）`}:{route:'nomap',why:'不在 0 元對照表，列異常'};
+      if(mm) return {route:'map',amount:mm.amount,why:`命中 0 元特例規則（${zeroCond(mm)}）${fmt(mm.amount)}（${mm.note}）`};
+      const g=giftFor(line.item, line.at.slice(0,10));
+      if(!g) return {route:'nomap',why:'贈送療程價格表找不到品項'};
+      if(g.cat==='不計') return {route:'none',why:'贈送療程價格表分類「不計」→ 0'};
+      return {route:'map',amount:g.price,why:`帶贈送療程價格表 ${fmt(g.price)}（${g.from} 起）`};
     }
     const sug=KEYWORDS.find(k=>k.type==='suggest'&&text.includes(k.word));
     return {route:'manual',suggest:sug?sug.suggest:'給',why:sug?`備註命中建議關鍵字「${sug.word}」，建議不給`:'有其他備註，需人工判定'};
   },
+  // 原型資料 → 引擎設定（CFG 的 ★ 暫定值在「計算參數」頁可調）
+  buildCfg(overrideRates={}){
+    const doctors={}, rates=[];
+    DOCTORS.forEach(d=>{
+      doctors[d.id]={contracts:d.contracts.map(c=>({effective:c.from,type:c.type})), fee:d.fee, declaredFee:d.declaredFee||CFG.defaultDeclaredFee, tier:d.tier||''};
+      (overrideRates[d.id]||d.rates).filter(r=>r.level!=='推薦').forEach(r=>rates.push({doctor:d.id, effective:r.from||'2000-01-01', cat:catKey(r.level,r.key), rate:r.pct/100}));
+    });
+    return {
+      sessionSlots:{default:SESSIONS.map(s=>({id:s.code,start:s.start,end:s.end})), byStore:{}},
+      hoursPerSession:CFG.hoursPerSession, sessionDecimals:CFG.sessionDecimals, graceMin:CFG.graceMin, unitMin:CFG.unitMin,
+      lateRounding:CFG.lateRounding, inSessionDeduct:CFG.inSessionDeduct, tieWinner:CFG.tieWinner,
+      defaultFee:DEFAULT_FEE, defaultDeclaredFee:CFG.defaultDeclaredFee,
+      zeroKeywords:[], giftTable:[], costRates:{}, rates, doctors,
+      referralRates:CFG.referralRates, referralEntity:CFG.referralEntity,
+      tierMatrix:CFG.tierOn?CFG.tierMatrix:null, tax:CFG.tax, oldContract:{showDeclaredSplit:CFG.showDeclaredSplit}
+    };
+  },
   compute(opts={}){
     const overrideRates=opts.overrideRates||{};
-    const out={lines:[],sessions:[],nomax:{},referral:[],exceptions:[]};
-    const sessByKey={}, sessIdx={};
-    SCHEDULE.forEach(s=>{
-      const doc=docById(s.doctor);
-      const units=r2((toMin(s.end)-toMin(s.start))/180);              // BR-02
-      const unitVal=doc.fee/3*0.5;                                      // BR-04
-      let late=0, early=0;
-      if(s.in){ late=Math.max(0,toMin(s.in)-toMin(s.start)); early=Math.max(0,toMin(s.end)-toMin(s.out)); }
-      const lateU = late>15?Math.ceil(late/30):0, earlyU = early>15?Math.ceil(early/30):0;
-      const o={...s, units, gross:doc.fee*units, lateMin:late, earlyMin:early, lateU, earlyU, inclinicU:s.inclinic?1:0, unitVal, maxOp:0, lineIds:[], contract:engine.contractOn(doc,s.date), noClock:!s.in};
-      out.sessions.push(o); sessByKey[s.id]=o; (sessIdx[s.doctor+'|'+s.date]=sessIdx[s.doctor+'|'+s.date]||[]).push(o);
-    });
+    const cfg=engine.buildCfg(overrideRates);
+    const out={lines:[],sessions:[],nomax:{},referral:[],exceptions:[],statements:[],monthly:[],cfg};
+    const roster=SCHEDULE.map(s=>({doctor:s.doctor, store:s.store, date:s.date, slot:s.session, start:s.start, end:s.end, actualIn:s.in, actualOut:s.out,
+      remark:(s.remark||'')+(s.inclinic&&!/扣\s*[\d.]+\s*(H|小時|h)/.test(s.remark||'')?' 扣0.5H':''), leave:!!s.leave}));
+    const ops=[], opMeta=[], zeroLines=[];
     LINES.forEach(l=>{
       const item=itemByCode[l.item]; const doc=docById(l.doctor);
-      const r={...l, itemName:item?item.name:(l.itemName||l.item), status:'計入', reasons:[], base:l.cash+l.stored+l.bonus, calc:0, cost:0, rate:null, op:0, session:null, steps:[]};
-      const date=l.at.slice(0,10), time=l.at.slice(11,16);
-      // BR-07 白名單
+      const corr=state.corrections[l.id];
+      const effAt = corr&&corr.action==='校正' ? corr.to : l.at;
+      const r={...l, itemName:item?item.name:(l.itemName||l.item), status:'計入', reasons:[], base:l.cash+l.stored+l.bonus, calc:0, cost:0, rate:null, op:0, session:null, steps:[], effAt};
+      const date=l.at.slice(0,10);
+      // 白名單（PRD BR-07）
       if(!item){ r.status='未納入'; r.reasons.push('品項不在主檔'); }
       else if(item.surgery){ r.status='排除'; r.reasons.push('手術（第一階段不計算）'); }
       else if(!l.doctor){ if(item.needsDoctor){ r.status='未納入'; r.reasons.push('沒掛醫生'); } else { r.status='略過'; r.reasons.push('不需醫師執行'); } }
+      else if(!doc){ r.status='未納入'; r.reasons.push('醫師不在設定'); }
       else if(doc.status!=='在職' && date>(doc.leftOn||'9999')){ r.status='異常'; r.reasons.push('掛到已離職醫師'); }
       if(r.status!=='計入'){ out.lines.push(r); return; }
       if(item.maxType==='ref'){ r.status='略過'; r.reasons.push('僅推薦品項，不計操作費'); out.lines.push(r); return; }
-      // BR-08 計算金額（列總額，不乘數量；基準＝加總，Q19 待確認）
+      if(corr&&corr.action==='排除'){ r.status='排除'; r.reasons.push('人工排除：'+corr.reason); out.lines.push(r); return; }
       r.steps.push(['計算基準（現款＋儲值金＋增值金）', r.base]);
       let calc=r.base;
       if(r.base===0){
         const z=engine.zeroRoute(l); r.zero=z; const dec=state.zeroDecisions[l.id];
-        if(z.route==='map'){ calc=z.amount; }
-        else if(z.route==='none'){ calc=0; }
+        if(z.route==='map') calc=z.amount;
+        else if(z.route==='none') calc=0;
         else if(z.route==='exclude'){ r.status='排除'; r.reasons.push(z.why); out.lines.push(r); return; }
-        else if(z.route==='nomap'){ calc=0; r.flag='0 元不在對照表'; }
-        else if(z.route==='manual'){ if(!dec){ r.status='待判定'; r.reasons.push(z.why); out.lines.push(r); return; } calc = dec==='給' ? (zeroMapMatch(l)?.amount||0) : 0; r.steps.push(['人工判定：'+dec, calc]); }
+        else if(z.route==='nomap'){ r.status='異常'; r.reasons.push(z.why); out.lines.push(r); return; }
+        else if(z.route==='manual'){ if(!dec){ r.status='待判定'; r.reasons.push(z.why); out.lines.push(r); return; }
+          calc = dec==='給' ? (zeroMapMatch(l)?.amount || giftFor(l.item,date)?.price || 0) : 0; r.steps.push(['人工判定：'+dec, calc]); }
         r.steps.push(['0 元處理：'+z.why, calc]);
       }
       r.calc=calc;
-      // BR-09 成本
+      r.bucket = item.maxType==='nomax' ? '不取其高（整外）' : '取其高';
+      if(calc===0){ r.steps.push(['計算金額 0，操作費 0', 0]); zeroLines.push(r); out.lines.push(r); return; }
+      // 成本：以匯入成本為準（Q7）；示範資料沒有匯入成本時，由成本表推算
       const c=COSTS.find(x=>x.item===l.item);
-      if(c){ r.cost = c.type==='pct' ? calc*c.value/100 : Math.min(calc, c.value*Math.abs(l.qty))*Math.sign(calc||1); r.steps.push([`扣成本（${c.type==='pct'?c.value+'%':'單位 '+c.value+' × '+l.qty}）`, calc-r.cost]); }
+      if(l.cost!==undefined && l.cost!==null && l.cost!==''){ r.cost=Number(l.cost)||0; r.steps.push(['扣成本（匯入成本）', calc-r.cost]); }
+      else if(c){ r.cost = c.type==='pct' ? Math.round(calc*c.value/100) : Math.min(calc, c.value*Math.abs(l.qty))*Math.sign(calc||1); r.steps.push([`扣成本（由成本表推算 ${c.type==='pct'?c.value+'%':'單位 '+c.value+' × '+l.qty}）`, calc-r.cost]); }
       else r.steps.push(['不在成本表，不扣成本', calc]);
-      // BR-10 醫師 %
-      const rate=engine.rateFor(doc,item,overrideRates[doc.id]);
-      if(!rate){ r.status='異常'; r.reasons.push('無 % 設定'); out.lines.push(r); return; }
-      r.rate=rate; r.op=(calc-r.cost)*rate.pct/100;
-      r.steps.push([`× 醫師 % ${rate.pct}%（命中：${rate.level}「${rate.level==='品項'?item.name:rate.key}」）`, r.op]);
-      // BR-06 歸屬節次（含人工校正）
-      const corr=state.corrections[l.id];
-      if(corr&&corr.action==='排除'){ r.status='排除'; r.reasons.push('人工排除：'+corr.reason); out.lines.push(r); return; }
-      const effAt = corr&&corr.action==='校正' ? corr.to : l.at;
-      const eDate=effAt.slice(0,10), eTime=effAt.slice(11,16);
-      const sameDay=(sessIdx[l.doctor+'|'+eDate]||[]);
-      const hit=sameDay.find(s=>toMin(eTime)>=toMin(s.start)&&toMin(eTime)<=toMin(s.end));
-      if(item.maxType==='nomax'){
-        const k=l.doctor+'|'+date; out.nomax[k]=(out.nomax[k]||0)+r.op; r.bucket='不取其高（整外）';
-        if(hit){ hit.inclinicU+=1; r.flagInclinic=true; r.session=hit.id; }      // BR-05
-      } else if(hit){ hit.maxOp+=r.op; hit.lineIds.push(l.id); r.session=hit.id; r.bucket='取其高'; }
-      else if(sameDay.length===0){ const k='NS|'+l.doctor+'|'+eDate; let v=sessByKey[k]; if(!v){ v={id:k,doctor:l.doctor,store:l.store,date:eDate,session:'NS',start:'—',end:'—',units:0,gross:0,lateU:0,earlyU:0,inclinicU:0,unitVal:0,maxOp:0,lineIds:[],contract:engine.contractOn(doc,eDate),noSchedule:true}; sessByKey[k]=v; out.sessions.push(v);} v.maxOp+=r.op; v.lineIds.push(l.id); r.session=k; r.bucket='無排班（照給操作費）'; }
-      else { r.status='待校正'; r.reasons.push('劃扣時間不在任何一節'); const m=(l.note||'').match(/補扣\s*(\d+)\/(\d+)/); if(m) r.hint=`執行內容「${l.note}」→ 建議歸屬 2026-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`; }
-      out.lines.push(r);
+      const rate=engine.rateFor(doc,item,overrideRates[doc.id],effAt.slice(0,10));
+      if(!rate){ r.status='異常'; r.reasons.push('無抽成設定'); out.lines.push(r); return; }
+      r.rate=rate;
+      ops.push({orderNo:l.id, lineNo:l.id, doctor:l.doctor, store:l.store, cat:rate.cat, date:effAt.slice(0,10), time:effAt.slice(11,16),
+        item:l.item, cash:calc, cost:r.cost, takeHigh:item.maxType!=='nomax'});
+      opMeta.push(r); out.lines.push(r);
     });
-    out.sessions.forEach(s=>{
-      s.deduct=(s.lateU+s.earlyU+s.inclinicU)*s.unitVal;
-      s.feeNet=Math.max(0,s.gross-s.deduct);
-      s.result=Math.max(s.feeNet,s.maxOp);                                  // BR-12
-      s.winner = s.noSchedule ? '操作費' : (s.maxOp>s.feeNet?'操作費':'節金');
+    const refs=REF_ORDERS.map(o=>{ const it=itemByCode[o.item]; const doc=docById(o.referrer); if(!it||!it.referral||!doc) return null;
+      return {o, row:{doctor:o.referrer, store:o.store, date:o.at, cat:engine.refCat(it), item:o.item, price:o.amount}}; }).filter(Boolean);
+    const res=DRB_ENGINE.compute({roster, ops, referrals:refs.map(x=>x.row), period:PERIOD}, cfg);
+    out.engine=res; out.statements=res.statements; out.monthly=res.monthly; out.exceptions=res.exceptions;
+    // 每節：引擎結果 → 畫面欄位
+    const sched={}; SCHEDULE.forEach(s=>sched[[s.doctor,s.store,s.date,s.session].join('|')]=s);
+    const byKey={};
+    const pick=(notes,re)=>{ for(const n of notes){ const m=n.match(re); if(m) return +m[1]; } return 0; };
+    res.sessions.forEach(es=>{
+      const k=[es.doctor,es.store,es.date,es.slot].join('|'); const s=sched[k]; const sl=SESSIONS.find(x=>x.code===es.slot);
+      const start=s?.start||sl?.start||'—', end=s?.end||sl?.end||'—';
+      const fee=docById(es.doctor)?.fee||DEFAULT_FEE;
+      const units = s&&!s.leave&&start!=='—' ? r2((toMin(end)-toMin(start))/(60*CFG.hoursPerSession)) : 0;
+      const gross = Math.round(units*fee);
+      const lateDed=pick(es.notes,/遲到 \d+ 分，扣 (\d+) 分/), earlyDed=pick(es.notes,/早退 \d+ 分，扣 (\d+) 分/), inDed=pick(es.notes,/診中扣 (\d+) 分/);
+      const o={id:s?s.id:'NS|'+k, doctor:es.doctor, store:es.store, date:es.date, session:es.slot, start, end, in:s?.in||null, out:s?.out||null,
+        remark:s?.remark||'', leave:!!s?.leave, contract:es.contract, units, gross, sesN:es.sessions, hours:es.hours,
+        lateMin:s&&s.in?Math.max(0,toMin(s.in)-toMin(start)):0, earlyMin:s&&s.out?Math.max(0,toMin(end)-toMin(s.out)):0,
+        lateDed, earlyDed, inDed, lateU:lateDed/CFG.unitMin, earlyU:earlyDed/CFG.unitMin, inclinicU:inDed/CFG.unitMin,
+        feeNet:es.fee, deduct:Math.max(0,gross-es.fee), maxOp:es.perf, ext:es.ext, pay:es.pay, result:es.pay-es.ext, winner:es.winner,
+        notes:es.notes, noClock:!!s&&!s.in&&!s.leave, noSchedule:!es.scheduled, lineIds:[]};
+      out.sessions.push(o); byKey[k]=o;
     });
-    REF_ORDERS.forEach(o=>{ const it=itemByCode[o.item]; const doc=docById(o.referrer); if(!it||!it.referral||!doc) return; out.referral.push({...o, pct:engine.refRate(doc), fee:o.amount*engine.refRate(doc)/100}); }); // BR-14
+    // 每筆：引擎結果 → 狀態、歸節、計算鏈
+    const flagged={}; res.exceptions.forEach(e=>{ if(e.type==='診中整外未扣時') flagged[e.ref]=e.msg; });
+    res.lines.forEach((el,i)=>{ const r=opMeta[i];
+      r.engLine=el; r.slot=el.slot;
+      if(el.status==='included'){
+        r.op=el.commission;
+        r.steps.push([`× 抽成 ${r.rate.pct}%（命中：${r.rate.level}「${r.rate.level==='品項'?r.itemName:r.rate.key}」${r.rate.from?'，'+r.rate.from+' 起版本':''}）`, r.op]);
+        const sess=byKey[[el.doctor,el.store,el.date,el.slot].join('|')];
+        if(el.takeHigh){ if(sess){ sess.lineIds.push(r.id); r.session=sess.id; r.bucket=sess.noSchedule?'無排班（照給操作費）':'取其高'; } r.steps.push([`歸屬 ${el.date} ${el.slot}，與節金取其高`, r.op]); }
+        else { const k=el.doctor+'|'+el.date; out.nomax[k]=(out.nomax[k]||0)+r.op; if(sess) r.session=sess.id; r.steps.push(['整外／推：按日加總，加在當日第一節（不取其高）', r.op]); if(flagged[el.ref]){ r.flagInclinic=true; } }
+      } else {
+        r.op=0;
+        if(/早於第一診|無時間/.test(el.reason)){ r.status='待校正'; r.reasons.push('執行時間早於第一診（10:00）或沒有時間，需人工指定診次');
+          const m=(r.note||'').match(/補扣\s*(\d+)\/(\d+)/); if(m) r.hint=`執行內容「${r.note}」→ 建議歸屬 ${r.at.slice(0,4)}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`; }
+        else if(/合約別/.test(el.reason)){ r.status='排除'; r.reasons.push(el.reason+'（★A/B/C 矩陣）'); }
+        else { r.status='異常'; r.reasons.push(el.reason); }
+      }
+    });
+    // 0 元計入的列：掛到同一節方便查看（不影響金額）
+    zeroLines.forEach(r=>{ const t=r.effAt.slice(11,16); const sl=DRB_ENGINE.util.slotOf(cfg, r.store, t); const sess=sl&&byKey[[r.doctor,r.store,r.effAt.slice(0,10),sl].join('|')]; if(sess){ r.session=sess.id; if(r.bucket==='取其高') sess.lineIds.push(r.id); } });
+    // 推薦（美療／保養品）：依推薦分類 × 日期版本比例
+    res.referrals.forEach((er,i)=>{ const o=refs[i].o;
+      if(er.status==='included'&&er.inPeriod) out.referral.push({...o, refCat:er.cat, pct:+(er.rate*100).toFixed(2), fee:er.commission}); });
     return out;
   },
-  // 醫師月彙總與發放拆分（BR-17、BR-19）
+  // 醫師月彙總與發放拆分
   summary(out){
     return DOCTORS.filter(d=>d.status==='在職').map(d=>{
       const ss=out.sessions.filter(s=>s.doctor===d.id);
-      const segs={old:{fee:0,total:0},new:{fee:0,total:0}};
-      ss.forEach(s=>{ segs[s.contract].fee+=s.feeNet; segs[s.contract].total+=s.result; });
+      const segs={old:{fee:0,total:0,sesN:0},new:{fee:0,total:0,sesN:0}};
+      ss.forEach(s=>{ segs[s.contract].fee+=s.feeNet; segs[s.contract].total+=s.result; segs[s.contract].sesN+=s.sesN||0; });
       Object.entries(out.nomax).forEach(([k,v])=>{ const [doc,date]=k.split('|'); if(doc===d.id) segs[engine.contractOn(d,date)].total+=v; });
       out.referral.filter(r=>r.referrer===d.id).forEach(r=>{ segs[engine.contractOn(d,r.at)].total+=r.fee; });
       const pay10=segs.old.fee, total=segs.old.total+segs.new.total;
-      return {doc:d, sessions:ss.length, total, pay10, pay20:total-pay10, segs, switched:d.contracts.length>1};
+      const mo=(out.monthly||[]).filter(m=>m.doctor===d.id);
+      const feeT=mo.reduce((t,m)=>t+m.feeTotal,0), perfT=mo.reduce((t,m)=>t+m.perfTotal+m.extTotal,0);
+      const declared = pay10 ? Math.round(r2(segs.old.sesN)*(d.declaredFee||CFG.defaultDeclaredFee)) : 0;
+      return {doc:d, sessions:ss.length, sesN:r2(ss.reduce((t,s)=>t+(s.sesN||0),0)), total, pay10, pay20:total-pay10, segs, switched:d.contracts.length>1,
+        statements:(out.statements||[]).filter(x=>x.doctor===d.id), achievement:feeT?perfT/feeT:null, declared};
     });
   }
 };
@@ -593,6 +1097,7 @@ const PAGES = [
   {key:'exclude',name:'未納入清單',icon:'list-x'},
   {key:'doctors',name:'醫師設定',icon:'stethoscope'},
   {key:'master',name:'主檔與對照表',icon:'database'},
+  {key:'params',name:'計算參數',icon:'sliders-horizontal'},
   {key:'approvals',name:'簽核中心',icon:'stamp'},
   {key:'closing',name:'月結與發放',icon:'lock'},
   {key:'dashboard',name:'首頁・儀表板區塊',icon:'bar-chart-3',hidden:true},
@@ -604,6 +1109,7 @@ const PAGES = [
   {key:'flows',name:'簽核流程設定',icon:'git-branch',group:'系統管理'},
 ];
 const HELP = {
+  params:{purpose:'計算規則的參數：節次進位、遲到早退扣時、診中整外扣時、診次時間、A/B/C 合約別矩陣、舊制申報拆分、代扣門檻與比例、推薦比例。標 ★ 的是待財務／醫美銷售處確認的暫定值。',steps:['調整欄位，系統即時重算','到「醫師獎金明細」看影響','正式版：異動送簽，核可後依生效日套用'],rules:['★ 項目回覆前維持暫定值','每次異動寫入稽核歷程'],ex:['節次進位改「不進位」：2.5 小時從 4,980 變 5,000']},
   dashboard:{purpose:'首頁下半部的儀表板區塊（權限用）。',steps:['見首頁說明'],rules:['在角色權限中控制誰看得到儀表板區塊'],ex:[]},
   home:{purpose:'首頁＝待辦＋營運儀表板。上半部是今天要處理的事；下半部是獎金總覽，卡片、長條、醫師列都可點開看明細並條件查詢。',steps:['點待辦卡片進入對應畫面','在儀表板選店別、醫師、大類','點任一卡片或長條，彈出明細視窗，再用條件縮小範圍'],rules:['待辦與儀表板依角色權限顯示','有管轄店的帳號只看得到管轄門店的資料'],ex:['空資料時顯示「目前沒有待辦」','前 3 個月趨勢為示意值']},
   daily:{purpose:'看每位醫師每一節的節金、取其高操作費與勝出結果；點一列可看逐筆計算鏈。',steps:['用膠囊篩選店別或醫師','點列開抽屜看「金額 → 0 元 → 成本 → % → 取其高」','財務承辦可按「重算」'],rules:['節數＝班表時數 ÷ 3（小數 2 位）','遲到／早退超過 15 分鐘，以 30 分鐘為單位無條件進位扣款，每單位＝節金 ÷ 6','看診中執行整外品項每次扣半小時','每節結果＝MAX(扣款後節金, 取其高操作費)','整外與推薦費直接加計，不參與取其高','沒有排班但有劃扣：無節金，操作費照給'],ex:['未打卡的節次標示「未打卡」，人工確認（104／EIP 比對）']},
@@ -624,7 +1130,8 @@ const HELP = {
   audit:{purpose:'所有新增、修改、查閱、下載、簽核、關帳、授權檢視的紀錄。',steps:['依人員或動作篩選'],rules:['紀錄只增不刪、不可修改'],ex:[]},
 };
 const VERSIONS = {
-  _all:[{v:'0.3.5',date:'2026-12-09',change:'上方新增「計算期間」每月下拉；所有清單表格可點欄位標題排序、每欄條件篩選（數字可 >、<、區間，日期可單日或起訖）；每日試算與儀表板明細可依日期（by day）查詢；每日試算、醫師獎金明細、月結統計卡可點擊看明細',sow:'DRB-PRD-v0.1'},{v:'0.3.4',date:'2026-12-09',change:'簽核流程改為每條獨立編輯（右側視窗）、獨立送簽，新增流程按鈕移到外面；啟用中流程的單據類型衝突檢查（含簽核中的流程，送簽、啟用、核可時都檢查）；側邊視窗加「展開全螢幕」按鈕',sow:'DRB-PRD-v0.1'},{v:'0.3.3',date:'2026-12-09',change:'0 元對照可用「品項／訂單備註包含／免單原因」組合條件；新增簽核流程設定（新增、編輯關卡、金額門檻加簽、停用、送簽），簽核單依流程逐關核可',sow:'DRB-PRD-v0.1'},{v:'0.3.2',date:'2026-12-09',change:'系統管理員（示範）擁有全部畫面與動作；資料匯入每個資料來源加「匯入後設定／編輯」按鈕，直接跳到對應頁面並開啟表格編輯（醫師設定、成本表、0 元對照）或明細（劃扣、推薦費、班表節次）',sow:'DRB-PRD-v0.1'},{v:'0.3.1',date:'2026-12-09',change:'專案改名 Dr_Bonus（醫師獎佣計算系統），文件改用 DRB 編號（DRB-PRD-v0.1、DRB-SPEC-001）；空資料展示改為全部清空（含首頁儀表板、統計卡、待辦數字、系統管理頁）',sow:'DRB-PRD-v0.1'},{v:'0.3',date:'2026-12-09',change:'每個角色首頁都有儀表板（醫師只看本人、主管只看管轄店）；儀表板併入首頁；左上改公司 LOGO；帳號新增管轄店（可多選），主管只看管轄門店資料；設定類（醫師、%、品項、成本、0 元對照、關鍵字、免單分流、權限、帳號）皆可下載範本、匯入 Excel、在表格中逐欄修改後試算、送簽；儀表板可點擊彈出明細並條件查詢；每日試算新增劃扣明細查詢；所有下載產出真實 Excel；抽屜不再被表頭蓋住；新增「醫師獎金明細」（個別醫師完整計算）；新增系統管理：帳號管理、角色與權限矩陣、資料遮蔽設定（皆送簽＋版控）；ESC 可關閉抽屜、對話框與側欄',sow:'—'},{v:'0.2.1',date:'2026-12-09',change:'修正：表格 class 與 Tailwind grid 衝突造成欄位錯位（改名 tbl）',sow:'—'},{v:'0.2',date:'2026-12-09',change:'多裝置適應：桌機／平板／手機版面；手機表格改卡片式、側欄改抽屜',sow:'—'},{v:'0.1',date:'2026-12-09',change:'原型初版：依 SOW v0.4、Q1–Q18 決議與 202611 報表欄位建立',sow:'v0.4'}],
+  params:[{v:'0.1',date:'2026-12-11',change:'新增計算參數頁：★ 暫定值（節次進位、扣時方式、A/B/C 矩陣、舊制申報拆分、計算範圍）可調並即時重算',sow:'決定紀錄 Q1、Q12、Q13、Q15'}],
+  _all:[{v:'0.4',date:'2026-12-11',change:'計算規則改依 2026/10 薪獎 Excel 與決定紀錄：4 個統一診次、節次＝時數 ÷ 3、抽成依醫師 × 分類 × 生效日、0 元贈送查價格表、整外按日加總、發放主體與代扣試算、達成率；新增計算參數頁與去識別模擬資料',sow:'PRD v0.2'},{v:'0.3.5',date:'2026-12-09',change:'上方新增「計算期間」每月下拉；所有清單表格可點欄位標題排序、每欄條件篩選（數字可 >、<、區間，日期可單日或起訖）；每日試算與儀表板明細可依日期（by day）查詢；每日試算、醫師獎金明細、月結統計卡可點擊看明細',sow:'DRB-PRD-v0.1'},{v:'0.3.4',date:'2026-12-09',change:'簽核流程改為每條獨立編輯（右側視窗）、獨立送簽，新增流程按鈕移到外面；啟用中流程的單據類型衝突檢查（含簽核中的流程，送簽、啟用、核可時都檢查）；側邊視窗加「展開全螢幕」按鈕',sow:'DRB-PRD-v0.1'},{v:'0.3.3',date:'2026-12-09',change:'0 元對照可用「品項／訂單備註包含／免單原因」組合條件；新增簽核流程設定（新增、編輯關卡、金額門檻加簽、停用、送簽），簽核單依流程逐關核可',sow:'DRB-PRD-v0.1'},{v:'0.3.2',date:'2026-12-09',change:'系統管理員（示範）擁有全部畫面與動作；資料匯入每個資料來源加「匯入後設定／編輯」按鈕，直接跳到對應頁面並開啟表格編輯（醫師設定、成本表、0 元對照）或明細（劃扣、推薦費、班表節次）',sow:'DRB-PRD-v0.1'},{v:'0.3.1',date:'2026-12-09',change:'專案改名 Dr_Bonus（醫師獎佣計算系統），文件改用 DRB 編號（DRB-PRD-v0.1、DRB-SPEC-001）；空資料展示改為全部清空（含首頁儀表板、統計卡、待辦數字、系統管理頁）',sow:'DRB-PRD-v0.1'},{v:'0.3',date:'2026-12-09',change:'每個角色首頁都有儀表板（醫師只看本人、主管只看管轄店）；儀表板併入首頁；左上改公司 LOGO；帳號新增管轄店（可多選），主管只看管轄門店資料；設定類（醫師、%、品項、成本、0 元對照、關鍵字、免單分流、權限、帳號）皆可下載範本、匯入 Excel、在表格中逐欄修改後試算、送簽；儀表板可點擊彈出明細並條件查詢；每日試算新增劃扣明細查詢；所有下載產出真實 Excel；抽屜不再被表頭蓋住；新增「醫師獎金明細」（個別醫師完整計算）；新增系統管理：帳號管理、角色與權限矩陣、資料遮蔽設定（皆送簽＋版控）；ESC 可關閉抽屜、對話框與側欄',sow:'—'},{v:'0.2.1',date:'2026-12-09',change:'修正：表格 class 與 Tailwind grid 衝突造成欄位錯位（改名 tbl）',sow:'—'},{v:'0.2',date:'2026-12-09',change:'多裝置適應：桌機／平板／手機版面；手機表格改卡片式、側欄改抽屜',sow:'—'},{v:'0.1',date:'2026-12-09',change:'原型初版：依 SOW v0.4、Q1–Q18 決議與 202611 報表欄位建立',sow:'v0.4'}],
   accounts:[{v:'0.1',date:'2026-12-09',change:'新增帳號管理：角色、資料範圍、啟停用、到期日、定期審查、簽核',sow:'—'}],
   roles:[{v:'0.1',date:'2026-12-09',change:'新增角色與權限矩陣：畫面 × 動作勾選、職責衝突提示、送簽版控',sow:'—'}],
   flows:[{v:'0.1',date:'2026-12-09',change:'新增簽核流程設定：可新增、編輯關卡、金額門檻加簽、停用；異動送簽（財務主管 → 資訊主管）；簽核單依流程逐關核可',sow:'DRB-PRD-v0.1'}],
@@ -638,6 +1145,7 @@ const VERSIONS = {
   doctors:[{v:'0.1',date:'2026-12-09',change:'% 命中優先序、試算預覽、版本時間軸',sow:'C03、C15'}],
 };
 const DEVNOTE = {
+  params:'GET/PUT /api/calc/params；表 calc_param（key, value, effective_from, approval_status）。正式版異動送簽，核可後寫入 rule_versions；重算時記錄使用的參數版本。',
   home:'GET /api/todo?role= ＋ GET /api/dashboard（見 dashboard）；各數字由後端彙總並依 user_scope（管轄店）過濾，前端不自行計算。',
   daily:'GET /api/calc/daily；GET /api/calc/session/{id}/lines；POST /api/calc/recalc（寫入 rule_versions、feature_version）。表：calc_session、calc_line（PRD 10.8）。顧客欄位由後端遮罩。',
   accounts:'GET /api/users；POST /api/users/draft → POST /api/approvals（type=user）；POST /api/users/{id}/lock（立即鎖定，事後補簽）；POST /api/users/{id}/reset-password；POST /api/users/review（季審查紀錄）。建議串 AD／SSO，帳號生命週期跟 HR 離職單連動。表：users、user_roles（effective_from/to）、user_scope。',
@@ -772,7 +1280,7 @@ const scopeStores = () => STORES.filter(inScope);
 const myLines = () => OUT.lines.filter(l=>inScope(l.store)&&(state.role!=='R6'||l.doctor===ROLES.R6.doctor));
 const fRow = (s)=> (!state.filters.from||s.date>=state.filters.from) && (!state.filters.to||s.date<=state.filters.to) && fRowNoDate(s);
 const fRowNoDate = (s)=> inScope(s.store) && (state.filters.store==='全部'||s.store===state.filters.store) && (state.filters.doctor==='全部'||s.doctor===state.filters.doctor) && (state.role!=='R6'||s.doctor===ROLES.R6.doctor) && (state.role!=='R5'||s.store===ROLES.R5.store);
-const sessName = c => (SESSIONS.find(s=>s.code===c)||{name:'無排班'}).name;
+const sessName = c => (SESSIONS.find(s=>s.code===c)||{name:c||'無排班'}).name;
 
 /* =============================================================================
    7. 各畫面
@@ -803,9 +1311,9 @@ daily(){
   const exc=OUT.lines.filter(l=>!['計入','略過'].includes(l.status)).length;
   return `<div class="kpis">${kpi('本月每節取其高合計',fmt(sum),'點擊看各節次','',`openDrill(${qa({tab:'session',store:state.filters.store,doctor:state.filters.doctor,from:state.filters.from||'',to:state.filters.to||''})})`)}${kpi('整外（不取其高）',fmt(nomax),'點擊看整外劃扣','',`openDrill(${qa({tab:'line',type:'整外',store:state.filters.store,doctor:state.filters.doctor,from:state.filters.from||'',to:state.filters.to||''})})`)}${kpi('操作費勝出節數',`${opWin} / ${ss.length}`,'點擊看勝出節次','',`openDrill(${qa({tab:'session',type:'操作費勝出',store:state.filters.store,doctor:state.filters.doctor,from:state.filters.from||'',to:state.filters.to||''})})`)}${kpi('待處理例外',exc,'0 元、校正、未納入',exc?'text-danger':'',`openDrill(${qa({tab:'exc',store:state.filters.store,doctor:state.filters.doctor})})`)}</div>
   ${dailyTabs()}<div class="bar">${pills()}<div class="flex flex-wrap gap-2">${sensBtn('daily')}${can('daily','recalc')?`<button class="btn" onclick="logAudit('重算','${curMonth()}');render();toast('已重算（記錄規則版本）')"><i data-lucide="refresh-cw" class="w-4 h-4"></i>重算</button>`:''}${can('daily','dl')?`<button class="btn" onclick="dl('daily')"><i data-lucide="download" class="w-4 h-4"></i>下載</button>`:''}</div></div>
-  ${card(state.empty||!ss.length?empty():`<table class="tbl"><thead><tr><th>日期</th><th>店別</th><th>醫師</th><th>合約</th><th>節次</th><th class="num">節數</th><th class="num">節金（合約）</th><th class="num">扣款</th><th class="num">扣款後節金</th><th class="num">取其高操作費</th><th>勝出</th><th class="num">結果</th><th>註記</th></tr></thead><tbody>
-  ${cap(ss).map(s=>`<tr onclick="openSession('${s.id}')"><td class="num text-left">${s.date}</td><td>${s.store}</td><td>${docName(s.doctor)}</td><td>${s.contract==='old'?'舊約':'新約'}</td><td>${sessName(s.session)} <span class="text-ink2 text-[12px]">${s.start}–${s.end}</span></td><td class="num">${s.units}</td><td class="num">${can('daily','sensitive')||state.role==='R6'?(revealed()||state.role==='R6'?fmt(s.gross):mask(0,'money')):mask(0,'money')}</td><td class="num">${s.deduct?'-'+fmt(s.deduct):'—'}</td><td class="num">${fmt(s.feeNet)}</td><td class="num">${fmt(s.maxOp)}</td><td><span class="tag ${s.winner==='操作費'?'t-brand':'t-ok'}">${s.winner}</span></td><td class="num font-semibold">${fmt(s.result)}</td>
-  <td>${s.lateU?`<span class="tag t-warn">遲到 ${s.lateMin} 分</span> `:''}${s.earlyU?`<span class="tag t-warn">早退 ${s.earlyMin} 分</span> `:''}${s.inclinicU?`<span class="tag t-err">看診中整外 ×${s.inclinicU}</span> `:''}${s.noClock?'<span class="tag t-err">未打卡</span>':''}${s.noSchedule?'<span class="tag t-warn">無排班</span>':''}</td></tr>`).join('')}</tbody></table>${capNote(ss)}`)}
+  ${card(state.empty||!ss.length?empty():`<table class="tbl"><thead><tr><th>日期</th><th>店別</th><th>醫師</th><th>合約</th><th>診次</th><th class="num">計費節次</th><th class="num">節金（排班）</th><th class="num">扣款</th><th class="num">扣款後節金</th><th class="num">取其高操作費</th><th>勝出</th><th class="num">結果</th><th>註記</th></tr></thead><tbody>
+  ${cap(ss).map(s=>`<tr onclick="openSession('${s.id}')"><td class="num text-left">${s.date}</td><td>${s.store}</td><td>${docName(s.doctor)}</td><td>${s.contract==='old'?'舊約':'新約'}</td><td>${sessName(s.session)} <span class="text-ink2 text-[12px]">${s.start}–${s.end}</span></td><td class="num">${s.sesN}</td><td class="num">${can('daily','sensitive')||state.role==='R6'?(revealed()||state.role==='R6'?fmt(s.gross):mask(0,'money')):mask(0,'money')}</td><td class="num">${s.deduct?'-'+fmt(s.deduct):'—'}</td><td class="num">${fmt(s.feeNet)}</td><td class="num">${fmt(s.maxOp)}</td><td><span class="tag ${s.winner==='操作費'?'t-brand':'t-ok'}">${s.winner}</span></td><td class="num font-semibold">${fmt(s.result)}</td>
+  <td>${s.lateU?`<span class="tag t-warn">遲到 ${s.lateMin} 分</span> `:''}${s.earlyU?`<span class="tag t-warn">早退 ${s.earlyMin} 分</span> `:''}${s.inclinicU?`<span class="tag t-err">診中扣 ${s.inDed} 分</span> `:''}${s.leave?'<span class="tag t-warn">請假</span> ':''}${s.ext?`<span class="tag t-brand">當日整外 ${fmt(s.ext)}</span> `:''}${s.noClock?'<span class="tag t-err">未打卡</span>':''}${s.noSchedule?'<span class="tag t-warn">無排班</span>':''}</td></tr>`).join('')}</tbody></table>${capNote(ss)}`)}
   <div class="mt-2 text-[12px] text-ink2">整外與推薦費直接加計，見「月結與發放」。節金欄屬合約條件，需授權才顯示。</div>`;
 },
 /* RD：醫師獎金明細 GET /api/bonus/doctors、/api/bonus/doctors/{id} */
@@ -862,35 +1370,39 @@ _bonusDetail(id){ // 單一醫師完整計算（顯示於右側抽屜；醫師�
   <div class="kpis">${kpi('月獎金',fmt(x.total),'取其高＋整外＋推薦費')}${kpi('10 號發放',x.pay10?fmt(x.pay10):'—',x.pay10?'舊約節金（扣款後）':'新約不發 10 號')}${kpi('20 號發放',fmt(x.pay20),x.pay10?'月獎金 − 已發節金':'全額')}${kpi('操作費勝出',`${opWin} / ${ss.length} 節`)}</div>
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mt-3">
   <div><div class="font-semibold mb-1">計算式</div>${card(`<table class="tbl chain"><tbody>
-    ${fRowHtml(`① 節金（合約）`,g(gross),'',`${sum(ss,s=>s.units).toFixed(2)} 節 × 節金／節`)}
-    ${fRowHtml('② 扣款',ded?'-'+fmt(ded):'0','',`遲到 ${lateU}、早退 ${earlyU}、看診中整外 ${incU} 單位；每單位＝節金 ÷ 6`)}
+    ${fRowHtml(`① 節金（排班）`,g(gross),'',`排班 ${r2(sum(ss,s=>s.units))} 節 × 節金／節（節次＝時數 ÷ ${CFG.hoursPerSession}）`)}
+    ${fRowHtml('② 扣款',ded?'-'+fmt(ded):'0','',`遲到扣 ${sum(ss,s=>s.lateDed||0)} 分、早退扣 ${sum(ss,s=>s.earlyDed||0)} 分、診中扣 ${sum(ss,s=>s.inDed||0)} 分、請假 ${ss.filter(s=>s.leave).length} 節；實際計費 ${x.sesN} 節（${CFG.sessionDecimals===null?'不進位':'四捨五入 '+CFG.sessionDecimals+' 位'}）`)}
     ${fRowHtml('③ 扣款後節金 ＝ ① − ②',fmt(net),'font-semibold')}
     ${fRowHtml('④ 操作費勝出加給',fmt(res-net),'',`每節 MAX(扣款後節金, 取其高操作費)，操作費較高的 ${opWin} 節補差額`)}
     ${fRowHtml('⑤ 每節取其高合計 ＝ ③ ＋ ④',fmt(res),'font-semibold')}
-    ${fRowHtml('⑥ 整外（不取其高，直接加計）',fmt(nm),'',`${nmLines.length} 筆`)}
-    ${fRowHtml('⑦ 推薦費',fmt(ref),'',`${refs.length} 筆 × 推薦 ${engine.refRate(d)}%`)}
+    ${fRowHtml('⑥ 整外／推（不取其高，按日加總）',fmt(nm),'',`${nmLines.length} 筆；加在當日第一節`)}
+    ${fRowHtml('⑦ 美療／保養品推薦',fmt(ref),'',`${refs.length} 筆 × 依推薦分類與日期的比例（見計算參數）`)}
     ${fRowHtml('⑧ 補發／補扣',fmt(adjT),'',adj.length?`${adj.length} 筆`:'本月無（關帳後一正一負入帳）')}
     ${fRowHtml('月獎金 ＝ ⑤ ＋ ⑥ ＋ ⑦ ＋ ⑧',fmt(total),'font-semibold text-p120')}
   </tbody></table>`)}</div>
   <div><div class="font-semibold mb-1">發放拆分</div>${card(`<table class="tbl chain"><tbody>
     ${x.switched?fRowHtml('合約轉換',`<span class="tag t-brand">月中轉約</span>`,'',`舊約段總額 ${fmt(x.segs.old.total)}（節金 ${fmt(x.segs.old.fee)}）；新約段總額 ${fmt(x.segs.new.total)}`):''}
     ${fRowHtml('10 號（舊約節金）',x.pay10?fmt(x.pay10):'—','',x.pay10?'舊約段扣款後節金':'新約無 10 號發放')}
+    ${x.pay10&&CFG.showDeclaredSplit?fRowHtml('　其中申報節金（參考）',fmt(x.declared),'',`計費節次 × 申報節金 ${fmt(d.declaredFee||CFG.defaultDeclaredFee)}；其餘 ${fmt(x.pay10-x.declared)} 由財務處理（★待確認）`):''}
     ${fRowHtml('20 號',fmt(x.pay20),'',x.pay10?'月獎金 − 10 號已發':'月獎金全額')}
     ${fRowHtml('合計',fmt(x.total),'font-semibold')}
   </tbody></table>`)}
   <div class="text-[12px] text-ink2 mt-2">金額為即時試算；關帳後鎖定，之後只能補發補扣。</div></div></div>
+  <div class="font-semibold mt-4 mb-1">發放主體與代扣試算 <span class="text-[12px] text-ink2 font-normal">達成率 ${x.achievement==null?'—':(x.achievement*100).toFixed(1)+'%'}（(取其高操作費＋整外) ÷ 節金）</span></div>
+  ${card(x.statements.length?`<table class="tbl"><thead><tr><th>發放主體</th><th class="num">本月獎金</th><th class="num">代繳國庫</th><th class="num">二代健保</th><th class="num">試算實發</th></tr></thead><tbody>${x.statements.map(st=>`<tr><td>${esc(st.entity)}</td><td class="num">${fmt(st.total)}</td><td class="num">${st.nt?'-'+fmt(st.nt):'—'}</td><td class="num">${st.nhi?'-'+fmt(st.nhi):'—'}</td><td class="num font-semibold">${fmt(st.net)}</td></tr>`).join('')}</tbody></table>`:empty('本月沒有發放主體'))}
+  <div class="text-[12px] text-ink2 mt-1">各發放主體分別試算：代繳國庫 ≥ ${fmt(CFG.tax.nt.threshold)} 扣 ${+(CFG.tax.nt.rate*100).toFixed(2)}%（捨去）；二代健保 ≥ ${fmt(CFG.tax.nhi.threshold)} 扣 ${+(CFG.tax.nhi.rate*100).toFixed(2)}%（四捨五入）。僅供財務參考，不含勞健保與上架費；補發／補扣未納入代扣。</div>
   <div class="font-semibold mt-4 mb-1">每日彙總</div>
   ${card(dayRows.length?`<table class="tbl"><thead><tr><th>日期</th><th class="num">節次</th><th class="num">每節取其高</th><th class="num">整外</th><th class="num">當日小計</th></tr></thead><tbody>
   ${dayRows.map(k=>`<tr><td>${k}</td><td class="num">${days[k].n}</td><td class="num">${fmt(days[k].res)}</td><td class="num">${days[k].nm?fmt(days[k].nm):'—'}</td><td class="num font-semibold">${fmt(days[k].res+days[k].nm)}</td></tr>`).join('')}</tbody></table>`:empty('本月沒有節次'))}
   <div class="font-semibold mt-4 mb-1">每節明細 <span class="text-[12px] text-ink2 font-normal">點一列看該節逐筆計算鏈</span></div>
-  ${card(ss.length?`<table class="tbl"><thead><tr><th>日期</th><th>店別</th><th>節次</th><th>合約</th><th class="num">節數</th><th class="num">節金</th><th class="num">扣款</th><th class="num">扣款後節金</th><th class="num">取其高操作費</th><th>勝出</th><th class="num">結果</th><th>註記</th></tr></thead><tbody>
-  ${ss.map(s=>`<tr onclick="openSession('${s.id}')"><td>${s.date}</td><td>${s.store}</td><td>${sessName(s.session)} <span class="text-ink2 text-[12px]">${s.start}–${s.end}</span></td><td>${s.contract==='old'?'舊約':'新約'}</td><td class="num">${s.units}</td><td class="num">${g(s.gross)}</td><td class="num">${s.deduct?'-'+fmt(s.deduct):'—'}</td><td class="num">${fmt(s.feeNet)}</td><td class="num">${fmt(s.maxOp)}<span class="text-[11px] text-ink2"> (${s.lineIds.length} 筆)</span></td><td><span class="tag ${s.winner==='操作費'?'t-brand':'t-ok'}">${s.winner}</span></td><td class="num font-semibold">${fmt(s.result)}</td><td>${[s.noSchedule?'無排班':'',s.noClock?'未打卡':'',s.lateU?`遲到 ${s.lateMin} 分`:'',s.earlyU?`早退 ${s.earlyMin} 分`:'',s.inclinicU?`看診中整外 ${s.inclinicU}`:''].filter(Boolean).map(t=>`<span class="tag t-warn">${t}</span>`).join(' ')}</td></tr>`).join('')}</tbody></table>`:empty('本月沒有節次'))}
-  <div class="font-semibold mt-4 mb-1">整外（不取其高）</div>
+  ${card(ss.length?`<table class="tbl"><thead><tr><th>日期</th><th>店別</th><th>診次</th><th>合約</th><th class="num">計費節次</th><th class="num">節金</th><th class="num">扣款</th><th class="num">扣款後節金</th><th class="num">取其高操作費</th><th>勝出</th><th class="num">結果</th><th>註記</th></tr></thead><tbody>
+  ${ss.map(s=>`<tr onclick="openSession('${s.id}')"><td>${s.date}</td><td>${s.store}</td><td>${sessName(s.session)} <span class="text-ink2 text-[12px]">${s.start}–${s.end}</span></td><td>${s.contract==='old'?'舊約':'新約'}</td><td class="num">${s.sesN}</td><td class="num">${g(s.gross)}</td><td class="num">${s.deduct?'-'+fmt(s.deduct):'—'}</td><td class="num">${fmt(s.feeNet)}</td><td class="num">${fmt(s.maxOp)}<span class="text-[11px] text-ink2"> (${s.lineIds.length} 筆)</span></td><td><span class="tag ${s.winner==='操作費'?'t-brand':'t-ok'}">${s.winner}</span></td><td class="num font-semibold">${fmt(s.result)}</td><td>${[s.noSchedule?'無排班':'',s.noClock?'未打卡':'',s.lateU?`遲到 ${s.lateMin} 分`:'',s.earlyU?`早退 ${s.earlyMin} 分`:'',s.inclinicU?`診中扣 ${s.inDed} 分`:'',s.leave?'請假':'',s.ext?`當日整外 ${fmt(s.ext)}`:''].filter(Boolean).map(t=>`<span class="tag t-warn">${t}</span>`).join(' ')}</td></tr>`).join('')}</tbody></table>`:empty('本月沒有節次'))}
+  <div class="font-semibold mt-4 mb-1">整外／推（不取其高）</div>
   ${card(nmLines.length?`<table class="tbl"><thead><tr><th>日期時間</th><th>訂單</th><th>品項</th><th>顧客</th><th class="num">計算金額</th><th class="num">%</th><th class="num">操作費</th></tr></thead><tbody>
   ${nmLines.map(l=>`<tr onclick="openLine('${l.id}')"><td>${l.at}</td><td>${l.order}</td><td>${esc(l.itemName)}</td><td>${mask(l.cust)}</td><td class="num">${fmt(l.calc)}</td><td class="num">${l.rate?l.rate.pct+'%':'—'}</td><td class="num font-semibold">${fmt(l.op)}</td></tr>`).join('')}</tbody></table>`:empty('本月沒有整外'))}
-  <div class="font-semibold mt-4 mb-1">推薦費</div>
-  ${card(refs.length?`<table class="tbl"><thead><tr><th>來源</th><th>日期</th><th>訂單</th><th>品項</th><th>顧客</th><th class="num">金額</th><th class="num">%</th><th class="num">推薦費</th></tr></thead><tbody>
-  ${refs.map(r=>`<tr><td>${r.source}</td><td>${r.at}</td><td>${r.order}</td><td>${itemByCode[r.item].name}</td><td>${mask(r.cust)}</td><td class="num">${fmt(r.amount)}</td><td class="num">${r.pct}%</td><td class="num font-semibold">${fmt(r.fee)}</td></tr>`).join('')}</tbody></table>`:empty('本月沒有推薦費'))}`;
+  <div class="font-semibold mt-4 mb-1">美療／保養品推薦</div>
+  ${card(refs.length?`<table class="tbl"><thead><tr><th>來源</th><th>日期</th><th>訂單</th><th>品項</th><th>推薦分類</th><th class="num">金額</th><th class="num">%</th><th class="num">推薦獎金</th></tr></thead><tbody>
+  ${refs.map(r=>`<tr><td>${r.source}</td><td>${r.at}</td><td>${r.order}</td><td>${itemByCode[r.item].name}</td><td>${esc(r.refCat||'')}</td><td class="num">${fmt(r.amount)}</td><td class="num">${r.pct}%</td><td class="num font-semibold">${fmt(r.fee)}</td></tr>`).join('')}</tbody></table>`:empty('本月沒有推薦費'))}`;
 },
 /* RD：帳號管理 GET /api/users */
 accounts(){
@@ -991,6 +1503,7 @@ exclude(){
   const rows=OUT.lines.filter(l=>['未納入','異常'].includes(l.status)).filter(l=>inScope(l.store));
   const skipped=OUT.lines.filter(l=>l.status==='略過'&&l.reasons.includes('不需醫師執行'));
   return `<div class="kpis">${kpi('未納入／異常',rows.length,'需回領健源頭修正',rows.length?'text-danger':'')}${kpi('不需醫師執行（略過）',skipped.length,'不列入清單')}</div>
+  ${OUT.exceptions.length?`<div class="font-semibold mb-1">計算例外提醒 <span class="text-[12px] text-ink2 font-normal">${OUT.exceptions.length} 筆；班表、成本、診中扣時等需確認的項目</span></div>${card(`<table class="tbl"><thead><tr><th>等級</th><th>類型</th><th>說明</th></tr></thead><tbody>${OUT.exceptions.map(e=>`<tr><td><span class="tag ${e.level==='error'?'t-err':e.level==='warn'?'t-warn':'t-brand'}">${{error:'錯誤',warn:'提醒',info:'資訊'}[e.level]||e.level}</span></td><td>${esc(e.type)}</td><td style="white-space:normal">${esc(e.msg)}</td></tr>`).join('')}</tbody></table>`)}<div class="mb-3"></div>`:''}
   <div class="rd mb-3">系統不提供人工新增劃扣。請通知店長回領健修正，隔天同步後自動納入；已跨月者依建立時點併入當月（PRD 7.5）。</div>
   ${card(state.empty||!rows.length?empty('沒有未納入資料'):`<table class="tbl"><thead><tr><th>單號</th><th>劃扣時間</th><th>店別</th><th>醫師</th><th>品項</th><th class="num">金額</th><th>原因</th><th>動作</th></tr></thead><tbody>
   ${cap(rows).map(l=>`<tr><td>${l.order}</td><td class="num text-left">${l.at}</td><td>${l.store}</td><td>${l.doctor?docName(l.doctor):'<span class="text-danger">未掛</span>'}</td><td>${l.itemName}</td><td class="num">${fmt(l.base)}</td><td><span class="tag t-err">${l.reasons.join('、')}</span></td><td>${can('exclude','edit')?`<button class="btn h-[26px]" onclick="logAudit('通知店長','${l.order}');notify('${l.store} 店長','請回領健修正 ${l.order}：${l.reasons.join('、')}');toast('已通知 ${l.store} 店長');render()">通知店長</button>`:'—'}</td></tr>`).join('')}</tbody></table>${capNote(rows)}`)}`;
@@ -1007,16 +1520,49 @@ doctors(){
 /* RD：主檔與對照表 /api/master/* */
 master(){
   const tab=state.masterTab||'items';
-  const tabs=[['items','品項主檔（白名單）'],['costs','成本表'],['zeromap','0 元對照表'],['keywords','關鍵字維護']];
+  const tabs=[['items','品項主檔（白名單）'],['costs','成本表'],['gift','贈送療程價格表'],['zeromap','0 元特例規則'],['keywords','關鍵字維護']];
   let body='';
   if(tab==='items') body=`<table class="tbl"><thead><tr><th>代碼</th><th>品項名稱</th><th>別名</th><th>大類</th><th>小類</th><th>廠牌</th><th>取其高類型</th><th>需醫師執行</th><th>可推薦</th><th>手術</th></tr></thead><tbody>${cap(ITEMS).map(i=>`<tr><td>${esc(i.code)}</td><td>${i.name}</td><td class="text-ink2">${i.alias.join('、')}</td><td>${i.l1}</td><td>${i.l2}</td><td>${i.brand||'—'}</td><td>${state.imported&&can('master','edit')?`<select class="f h-[26px]" onchange="setItem('${esc(i.code)}','maxType',this.value)">${[['max','取其高'],['nomax','不取其高（整外）'],['ref','僅推薦']].map(([v,n])=>`<option value="${v}" ${i.maxType===v?'selected':''}>${n}</option>`).join('')}</select>`:`<span class="tag ${i.maxType==='max'?'t-ok':i.maxType==='nomax'?'t-brand':'t-warn'}">${{max:'取其高',nomax:'不取其高（整外）',ref:'僅推薦'}[i.maxType]}</span>`}${i.assumed?' <span class="tag t-warn">預設</span>':''}</td><td>${state.imported&&can('master','edit')?`<input type="checkbox" ${i.needsDoctor?'checked':''} onchange="setItem('${esc(i.code)}','needsDoctor',this.checked)">`:(i.needsDoctor?'是':'否')}</td><td>${i.referral?'是':'—'}</td><td>${i.surgery?'是（排除）':'—'}</td></tr>`).join('')}</tbody></table>${capNote(ITEMS)}`;
   if(tab==='costs') body=`<table class="tbl"><thead><tr><th>品項</th><th>成本型態</th><th class="num">成本值</th><th>單位</th><th>版本</th><th>生效日</th></tr></thead><tbody>${COSTS.map(c=>`<tr><td>${itemByCode[c.item].name}</td><td>${c.type==='pct'?'%':'單位金額'}</td><td class="num">${c.value}${c.type==='pct'?'%':''}</td><td>${itemByCode[c.item].unit||'—'}</td><td>${c.ver}</td><td>${c.from}</td></tr>`).join('')}</tbody></table>`;
+  if(tab==='gift') body=`<div class="text-[12px] text-ink2 px-3 pt-2">0 元且免單原因為「現行優惠贈送」或沒有備註時，依品項與執行日取價格計算操作費；分類「不計」＝贈送不計操作費；找不到品項列「未納入清單」異常。命中不帶金額關鍵字、0 元特例規則時優先。</div><table class="tbl"><thead><tr><th>品項</th><th class="num">計算價格</th><th>對應財務分類</th><th>生效日</th><th>說明</th></tr></thead><tbody>${GIFT_TABLE.map(g=>`<tr><td>${esc(itemByCode[g.item]?.name||g.item)}</td><td class="num">${fmt(g.price)}</td><td>${g.cat==='不計'?'<span class="tag t-warn">不計</span>':esc(g.cat)}</td><td>${g.from}</td><td class="text-ink2">${esc(g.note||'')}</td></tr>`).join('')||'<tr><td colspan="5" class="text-ink2">尚無資料</td></tr>'}</tbody></table>`;
   if(tab==='zeromap') body=`<div class="text-[12px] text-ink2 px-3 pt-2">條件可組合：品項（空白＝任何品項）、訂單備註包含、免單原因，至少填一個；多條命中時取條件最多的一條。不帶金額關鍵字與「不給／排除」的免單原因優先於本表。</div><table class="tbl"><thead><tr><th>品項</th><th>訂單備註包含</th><th>免單原因</th><th class="num">對照金額</th><th>說明</th></tr></thead><tbody>${ZERO_MAP.map(z=>`<tr><td>${z.item?(itemByCode[z.item]?.name||z.item):'<span class="text-ink2">任何品項</span>'}</td><td>${esc(z.remark||'')||'—'}</td><td>${esc(z.free||'')||'—'}</td><td class="num">${fmt(z.amount)}</td><td>${esc(z.note||'')}</td></tr>`).join('')}</tbody></table>`;
   if(tab==='keywords') body=`<div class="p-3 text-[12px] text-ink2">命中「不帶金額」者不帶 0 元對照表金額（Q9）；「建議」只提供人工判定參考；免單原因分流（Q20 待確認）。異動需送簽、財務主管核可。</div>
    <table class="tbl"><thead><tr><th>關鍵字</th><th>類型</th><th>建議判定</th><th></th></tr></thead><tbody>${KEYWORDS.map(k=>`<tr><td>${k.word}</td><td><span class="tag ${k.type==='noamt'?'t-err':'t-warn'}">${k.type==='noamt'?'不帶金額':'建議'}</span></td><td>${k.type==='noamt'?'不給、不填金額':k.suggest}</td><td>${can('master','edit')?`<button class="btn btn-d h-[26px]" onclick="draftKeyword('del','${k.id}')">刪除（送簽）</button>`:''}</td></tr>`).join('')}</tbody></table>
    ${can('master','edit')?`<div class="p-3 flex flex-wrap gap-2 items-center"><input id="kwNew" class="f" placeholder="新關鍵字"><select id="kwType" class="f"><option value="noamt">不帶金額</option><option value="suggest">建議（不給）</option></select><button class="btn btn-p" onclick="draftKeyword('add')">新增並送簽</button></div>`:''}
    <div class="px-3 pt-2 font-semibold">免單原因分流</div><table class="tbl"><thead><tr><th>免單原因（領健代碼）</th><th>分流</th></tr></thead><tbody>${FREE_ROUTE.map(f=>`<tr><td>${f.reason}</td><td><span class="tag ${f.route==='map'?'t-ok':f.route==='none'?'t-err':'t-warn'}">${{map:'帶對照表金額',none:'不給',exclude:'排除（手術）'}[f.route]}</span></td></tr>`).join('')}</tbody></table>`;
-  return `<div class="bar"><div class="pillrow">${tabs.map(([k,n])=>`<span class="pill cursor-pointer ${tab===k?'on':''}" onclick="state.masterTab='${k}';render()">${n}</span>`).join('')}</div></div>${({items:['items'],costs:['costs'],zeromap:['zeromap'],keywords:['keywords','freeroute']})[tab].map(k=>setBar(k,'master')).join('')}${card(state.empty?empty():body)}`;
+  return `<div class="bar"><div class="pillrow">${tabs.map(([k,n])=>`<span class="pill cursor-pointer ${tab===k?'on':''}" onclick="state.masterTab='${k}';render()">${n}</span>`).join('')}</div></div>${({items:['items'],costs:['costs'],gift:[],zeromap:['zeromap'],keywords:['keywords','freeroute']})[tab].map(k=>setBar(k,'master')).join('')}${card(state.empty?empty():body)}`;
+},
+/* RD：計算參數 GET/PUT /api/calc/params（正式版異動需送簽，核可後生效並寫入 rule_versions） */
+params(){
+  const ed=can('params','edit');
+  const star='<span class="tag t-warn" title="待財務／醫美銷售處確認的暫定值">★ 待確認</span>';
+  const sel=(path,val,opts)=>`<select class="f" ${ed?'':'disabled'} onchange="setParam('${path}',this.value)">${opts.map(([v,n])=>`<option value="${v}" ${String(val)===String(v)?'selected':''}>${n}</option>`).join('')}</select>`;
+  const numIn=(path,val,w='w-24',scale=1)=>`<input class="f ${w} num" ${ed?'':'disabled'} value="${+(val*scale).toFixed(4)}" onchange="setParam('${path}',Number(this.value)/${scale})">`;
+  const chk=(path,val)=>`<label class="flex items-center gap-1"><input type="checkbox" ${val?'checked':''} ${ed?'':'disabled'} onchange="setParam('${path}',this.checked)">啟用</label>`;
+  const row=(name,ctl,note,s)=>`<tr><td><div class="font-semibold">${name} ${s?star:''}</div><div class="text-[12px] text-ink2" style="white-space:normal">${note}</div></td><td>${ctl}</td></tr>`;
+  const tm=CFG.tierMatrix;
+  return `<div class="rd mb-3"><b>原型可直接調整並即時重算。</b>標 ★ 的是待財務與醫美銷售處確認的暫定值（確認清單第 1～6 題），回覆後只改這裡，不改程式。正式版異動需送簽，核可後依生效日套用，並留存規則版本。</div>
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+  <div><div class="font-semibold mb-1">節次與扣時</div>${card(`<table class="tbl"><tbody>
+    ${row('節次進位',sel('sessionDecimals',CFG.sessionDecimals===null?'null':CFG.sessionDecimals,[['2','四捨五入到小數 2 位（Excel）'],['null','不進位，依時數精算']]),'2.5 小時：2 位＝0.83 節 → 4,980；不進位＝5,000',1)}
+    ${row('遲到／早退扣時',sel('lateRounding',CFG.lateRounding,[['floor','以 30 分為單位捨去（Excel）'],['ceil','無條件進位（SOW v0.2）']]),`超過寬限 ${CFG.graceMin} 分才扣；例：10:36 上診，Excel 從 10:30 起算`,1)}
+    ${row('寬限分鐘',numIn('graceMin',CFG.graceMin,'w-16'),'不超過此分鐘數不扣')}
+    ${row('扣時單位（分）',numIn('unitMin',CFG.unitMin,'w-16'),'遲到、早退、診中扣時的單位')}
+    ${row('診中做整外的扣時',sel('inSessionDeduct',CFG.inSessionDeduct,[['remark','依班表備註「扣0.5H」（Excel）'],['auto','系統自動扣 1 單位']]),'依備註時，看診時段內有整外但班表沒註記，列入例外提醒')}
+    ${row('平手時標示',sel('tieWinner',CFG.tieWinner,[['操作費','操作費'],['節金','節金']]),'只影響「勝出」標示，金額相同')}
+    ${row('診次時間',SESSIONS.map((s,i)=>`<div class="flex items-center gap-1 mb-1"><span class="w-12">${s.name}</span><input class="f w-20 num" ${ed?'':'disabled'} value="${s.start}" onchange="setSlot(${i},'start',this.value)">–<input class="f w-20 num" ${ed?'':'disabled'} value="${s.end}" onchange="setSlot(${i},'end',this.value)"></div>`).join(''),'執行時間 ≥ 該診開始時間即歸該診；早於第一診列「劃扣校正」')}
+  </tbody></table>`)}</div>
+  <div><div class="font-semibold mb-1">合約與發放</div>${card(`<table class="tbl"><tbody>
+    ${row('A/B/C 合約別矩陣',chk('tierOn',CFG.tierOn)+`<div class="text-[12px] text-ink2 mt-1">${Object.entries(tm).map(([k,v])=>`${k}：${v.exclude.length?'不計 '+v.exclude.join('、'):'全計'}`).join('；')}（示範值）</div>`,'信件說 3 月起適用，但 Excel 未套用；啟用後依醫師的合約類型排除分類',1)}
+    ${row('舊制申報拆分',chk('showDeclaredSplit',CFG.showDeclaredSplit)+`<div class="flex items-center gap-1 mt-1 text-[12px]">申報節金／節 ${numIn('defaultDeclaredFee',CFG.defaultDeclaredFee,'w-20')}</div>`,'系統只算 10 日節金總額；申報（匯款）與其餘（現金）拆分僅供財務參考',1)}
+    ${row('計算範圍',`<span class="text-[12px]">${CFG.scope}</span>`,'本期不含勞健保、上架費；匯出給財務',1)}
+    ${row('代繳國庫',`<div class="flex items-center gap-1 text-[12px]">比例 ${numIn('tax.nt.rate',CFG.tax.nt.rate,'w-16',100)}%　門檻 ≥ ${numIn('tax.nt.threshold',CFG.tax.nt.threshold,'w-24')}</div>`,'依各發放主體本月總計判斷，無條件捨去')}
+    ${row('二代健保',`<div class="flex items-center gap-1 text-[12px]">比例 ${numIn('tax.nhi.rate',CFG.tax.nhi.rate,'w-16',100)}%　門檻 ≥ ${numIn('tax.nhi.threshold',CFG.tax.nhi.threshold,'w-24')}</div>`,'依各發放主體本月總計判斷，四捨五入')}
+  </tbody></table>`)}
+  <div class="font-semibold mt-3 mb-1">美療／保養品推薦比例 <span class="text-[12px] text-ink2 font-normal">發放主體「${esc(CFG.referralEntity)}」</span></div>${card(`<table class="tbl"><thead><tr><th>推薦分類</th><th>生效日</th><th class="num">比例 %</th></tr></thead><tbody>
+    ${CFG.referralRates.map((r,i)=>`<tr><td>${esc(r.cat)}</td><td>${r.effective==='2000-01-01'?'—（最早）':r.effective}</td><td class="num">${numIn(`referralRates.${i}.rate`,r.rate,'w-16',100)}</td></tr>`).join('')}
+  </tbody></table>`)}</div></div>
+  <div class="flex gap-2 mt-3">${ed?`<button class="btn" onclick="resetParams()"><i data-lucide="rotate-ccw" class="w-4 h-4"></i>恢復預設值</button>`:''}</div>`;
 },
 /* RD：簽核中心 GET /api/approvals */
 approvals(){
@@ -1114,19 +1660,19 @@ function openSession(id){
   const s=OUT.sessions.find(x=>x.id===id); const lines=OUT.lines.filter(l=>l.session===id);
   logAudit('查閱明細',`${s.date} ${sessName(s.session)} ${s.doctor}`); const bk=state.bonusDrawer;
   openDrawer(`${s.date}｜${sessName(s.session)}｜${docName(s.doctor)}`, backToBonus()+`
-  <div class="kpis">${kpi('扣款後節金',fmt(s.feeNet),`節數 ${s.units}；扣 ${s.lateU+s.earlyU+s.inclinicU} 單位`)}${kpi('取其高操作費',fmt(s.maxOp))}${kpi('結果（取高）',fmt(s.result),s.winner+'勝出')}</div>
-  <div class="text-[12px] text-ink2 mb-3">班表 ${s.start}–${s.end}；打卡 ${s.in||'未打卡'}–${s.out||'—'}；遲到 ${s.lateMin||0} 分、早退 ${s.earlyMin||0} 分；看診中整外 ${s.inclinicU} 次</div>
+  <div class="kpis">${kpi('節金（扣時後）',fmt(s.feeNet),`計費 ${s.sesN} 節（${s.hours} 小時）`)}${kpi('取其高操作費',fmt(s.maxOp))}${kpi('結果（取高）',fmt(s.result),s.winner+'勝出')}${s.ext?kpi('當日整外加計',fmt(s.ext),'按日加總，加在本節'):''}</div>
+  <div class="text-[12px] text-ink2 mb-3">班表 ${s.start}–${s.end}；打卡 ${s.in||'未打卡'}–${s.out||'—'}；遲到 ${s.lateMin||0} 分、早退 ${s.earlyMin||0} 分；班表備註：${esc(s.remark)||'—'}<br>${(s.notes||[]).map(esc).join('、')||'無扣時'}</div>
   ${lines.map(l=>lineChain(l)).join('')||empty('此節沒有劃扣')}`, !!bk); state.bonusDrawer=bk;
 }
 function lineChain(l){
   return `<div class="border border-[#E3DDD7] rounded-md mb-2"><div class="px-3 py-2 bg-subtle flex justify-between"><span><b>${l.itemName}</b> <span class="text-ink2 text-[12px]">${l.order}・${l.at}・顧客 ${mask(l.cust)}・會員 ${mask(l.member,'id')}・數量 ${l.qty}${itemByCode[l.item]?.unit||''}</span></span><span class="tag ${l.bucket==='取其高'?'t-ok':'t-brand'}">${l.bucket||l.status}</span></div>
-  <table class="tbl chain"><tbody>${l.steps.map(([t,v])=>`<tr><td>${t}</td><td class="num">${fmt(v)}</td></tr>`).join('')}</tbody></table>${l.flagInclinic?'<div class="px-3 py-1 text-[12px] text-danger">看診時段內執行整外 → 該節節金扣半小時</div>':''}</div>`;
+  <table class="tbl chain"><tbody>${l.steps.map(([t,v])=>`<tr><td>${t}</td><td class="num">${fmt(v)}</td></tr>`).join('')}</tbody></table>${l.flagInclinic?'<div class="px-3 py-1 text-[12px] text-danger">看診時段內執行整外，但班表沒有註記扣時（Excel 做法：班表備註「扣0.5H」）</div>':''}</div>`;
 }
 function openLine(id){ const l=OUT.lines.find(x=>x.id===id); const b=state.bonusDrawer; openDrawer(l.order, backToBonus()+lineChain(l), !!b); state.bonusDrawer=b; }
 function prevSession(l){ const t=l.at; return OUT.sessions.filter(s=>s.doctor===l.doctor&&!s.noSchedule&&(s.date+' '+s.end)<=t).sort((a,b)=>(b.date+b.end).localeCompare(a.date+a.end))[0]; }
 function decideZero(id,dec){
   const l=LINES.find(x=>x.id===id);
-  confirmBox(`判定「${dec}」`, `${l.order}（${itemByCode[l.item]?.name}）判定為 <b>${dec}</b>${dec==='給'?'，帶入 0 元對照表金額':'，計算金額 0'}。判定會記錄處理人與時間。`, ()=>{ state.zeroDecisions[id]=dec; logAudit('0 元判定',l.order,dec); render(); toast('已判定並重算'); }, dec, dec==='不給');
+  confirmBox(`判定「${dec}」`, `${l.order}（${itemByCode[l.item]?.name}）判定為 <b>${dec}</b>${dec==='給'?'，帶入 0 元特例規則或贈送療程價格表金額':'，計算金額 0'}。判定會記錄處理人與時間。`, ()=>{ state.zeroDecisions[id]=dec; logAudit('0 元判定',l.order,dec); render(); toast('已判定並重算'); }, dec, dec==='不給');
 }
 function batchZero(){ const p=OUT.lines.filter(l=>l.status==='待判定'); confirmBox('依系統建議批次判定',`共 ${p.length} 筆，依建議判定。`,()=>{ p.forEach(l=>{ state.zeroDecisions[l.id]=l.zero.suggest; logAudit('0 元判定（批次）',l.order,l.zero.suggest); }); render(); toast('已批次判定'); }); }
 function doCorrect(id,action){
@@ -1715,7 +2261,7 @@ function openDoctorMonth(id){
   openDrawer(`月結明細｜${docName(id)}`, `<button class="btn btn-p mb-3" onclick="openBonus('${id}')"><i data-lucide="user-round-search" class="w-4 h-4"></i>看完整計算明細</button><div class="kpis">${kpi('月獎金',fmt(x.total))}${kpi('10 號（舊約節金）',fmt(x.pay10))}${kpi('20 號',fmt(x.pay20))}</div>
   ${x.switched?`<div class="rd mb-3">合約轉換：${d.contracts.map(c=>`${c.from} 起 ${c.type==='old'?'舊約':'新約'}`).join('；')}。舊約段：節金 ${fmt(x.segs.old.fee)}、總額 ${fmt(x.segs.old.total)}；新約段：總額 ${fmt(x.segs.new.total)}。</div>`:''}
   <div class="font-semibold mb-1">整外（不取其高，依日彙總）</div>${card(nm.length?`<table class="tbl"><tbody>${nm.map(([k,v])=>`<tr><td>${k.split('|')[1]}</td><td class="num">${fmt(v)}</td></tr>`).join('')}</tbody></table>`:empty('無'))}
-  <div class="font-semibold mt-3 mb-1">推薦費</div>${card(refs.length?`<table class="tbl"><thead><tr><th>來源</th><th>訂單</th><th>品項</th><th>顧客</th><th class="num">金額</th><th class="num">%</th><th class="num">推薦費</th></tr></thead><tbody>${refs.map(r=>`<tr><td>${r.source}</td><td>${r.order}</td><td>${itemByCode[r.item].name}</td><td>${mask(r.cust)}</td><td class="num">${fmt(r.amount)}</td><td class="num">${r.pct}%</td><td class="num">${fmt(r.fee)}</td></tr>`).join('')}</tbody></table>`:empty('無'))}
+  <div class="font-semibold mt-3 mb-1">推薦費</div>${card(refs.length?`<table class="tbl"><thead><tr><th>來源</th><th>訂單</th><th>品項</th><th>推薦分類</th><th class="num">金額</th><th class="num">%</th><th class="num">推薦費</th></tr></thead><tbody>${refs.map(r=>`<tr><td>${r.source}</td><td>${r.order}</td><td>${itemByCode[r.item].name}</td><td>${esc(r.refCat||'')}</td><td class="num">${fmt(r.amount)}</td><td class="num">${r.pct}%</td><td class="num">${fmt(r.fee)}</td></tr>`).join('')}</tbody></table>`:empty('無'))}
   <div class="font-semibold mt-3 mb-1">歷月發放（重複補發檢核用）</div>${card(`<table class="tbl"><thead><tr><th>期別</th><th class="num">實發</th><th>狀態</th></tr></thead><tbody><tr><td>2026-10</td><td class="num">${fmt(Math.round(x.total*0.95))}</td><td><span class="tag t-ok">已發放</span></td></tr><tr><td>2026-09</td><td class="num">${fmt(Math.round(x.total*0.9))}</td><td><span class="tag t-ok">已發放</span></td></tr></tbody></table>`)}`);
 }
 
@@ -1724,7 +2270,7 @@ function openDoctorMonth(id){
    - 檔案只在瀏覽器本機解析（SheetJS），不上傳、不寫入 localStorage；重新整理即清除。
    - RD：正式版以後端匯入 API 取代，欄位對應沿用 IMPORT_DEFS。
    ============================================================================= */
-const DEMO = JSON.parse(JSON.stringify({ITEMS,COSTS,ZERO_MAP,DOCTORS,SCHEDULE,LINES,REF_ORDERS}));
+const DEMO = JSON.parse(JSON.stringify({ITEMS,COSTS,ZERO_MAP,GIFT_TABLE,DOCTORS,SCHEDULE,LINES,REF_ORDERS,STORES}));
 // 未匯入醫師設定時，依領健「品項分類」帶的預設 %（〔預設〕可在匯入頁調整）
 let DEFAULT_RATES = {微整形:20,雷射:25,電音波:30,再生醫學:20,藥水點痣:20,美白點滴:5,藥品:5,美容療程:10};
 let DEFAULT_FEE = 5000, DEFAULT_REF = 5;
@@ -1737,13 +2283,19 @@ const DEFAULT_ITEM_RULE = cat => ({
 const IMPORT_DEFS = {
   op:   {name:'領健劃扣明細（醫師操作費）', hint:'現行「醫師操作費」工作表', required:['執行日期','項目名稱','執行醫生','現款支付','執行數量']},
   ref:  {name:'推薦費訂單', hint:'現行「醫師推薦費」工作表（領健分診醫生）；雙美可用同欄位', required:['訂單號','分診醫生','現款支付']},
-  sched:{name:'班表＋打卡', hint:'範本欄位：醫師、店別、日期、開始、結束、上班打卡、下班打卡、看診中整外', required:['醫師','店別','日期','開始','結束']},
+  sched:{name:'班表＋打卡', hint:'範本欄位：醫師、店別、日期、診次（早診／午1診／午2診／晚診，可空白自動判斷）、開始、結束、上診時間、離診時間、備註（扣0.5H、請假）', required:['醫師','店別','日期','開始','結束']},
   docs: {name:'醫師設定', hint:'範本欄位：醫師、合約別、節金、生效日、大類:微整形、小類:冷凍、品項:xxx、推薦%', required:['醫師','合約別','節金']},
   cost: {name:'成本表', hint:'範本欄位：品項名稱、型態（%／金額）、值', required:['品項名稱','型態','值']},
-  zmap: {name:'0 元對照表', hint:'範本欄位：品項名稱、訂單備註包含、免單原因、對照金額、說明（品項／備註／免單原因至少填一個）', required:['對照金額']},
+  rates:{name:'抽成設定', hint:'範本欄位：醫師、生效日、品項分類、抽成%（0.22 或 22 皆可）；同一醫師會取代原本的 %', required:['醫師','生效日','品項分類','抽成%']},
+  gift: {name:'贈送療程價格表', hint:'範本欄位：項目名稱、計算價格、對應財務分類（不計＝不算）、生效日', required:['項目名稱','計算價格']},
+  bref: {name:'美療／保養品推薦報表', hint:'範本欄位：推薦醫師、店名、日期、分類（PLT／SCE-USC／實體商品／療程）、套組、售價', required:['推薦醫師','日期','分類','售價']},
+  zmap: {name:'0 元特例規則', hint:'範本欄位：品項名稱、訂單備註包含、免單原因、對照金額、說明（品項／備註／免單原因至少填一個）', required:['對照金額']},
 };
 const TEMPLATES = {
-  sched:[['醫師','店別','日期','開始','結束','上班打卡','下班打卡','看診中整外'],['王小明','星和台北診所','2026-11-03','09:00','12:00','08:58','12:02','否']],
+  sched:[['醫師','店別','日期','診次','開始','結束','上診時間','離診時間','備註'],['王小明','星和台北診所','2026-11-03','早診','10:00','12:00','09:58','12:02',''],['王小明','星和台北診所','2026-11-04','午1診','12:00','15:00','12:00','15:00','13:00-13:30 電音波 扣0.5H']],
+  rates:[['醫師','生效日','品項分類','抽成%'],['王小明','2026-04-01','微整形','0.22'],['王小明','2026-04-01','電音波','0.22']],
+  gift:[['項目名稱','計算價格','對應財務分類','生效日'],['皮秒雷射','2200','雷射','2026-01-01'],['保養品','800','不計','2026-01-01']],
+  bref:[['推薦醫師','店名','日期','分類','套組','售價'],['王小明','星和台北診所','2026-10-10','實體商品','面膜','3000']],
   docs:[['醫師','合約別','節金','生效日','大類:微整形','大類:雷射','小類:冷凍','大類:電音波','推薦%'],['王小明','新約','5000','2026-01-01','20','25','10','30','5']],
   cost:[['品項名稱','型態','值'],['音波拉提 300 發','%','35']],
   zmap:[['品項名稱','訂單備註包含','免單原因','對照金額','說明'],['皮秒雷射','','','2000','買 POT 送皮秒'],['','生日禮','','3000','備註含生日禮，任何品項'],['皮秒雷射','','現行優惠贈送','2500','品項＋免單原因']],
@@ -1798,7 +2350,7 @@ function ensureItem(name, cat){
 function applyImport(type){
   const d=state.imp[type]; if(!d||!d.rows) return;
   if(!state.imported){ // 第一次匯入：清空示範資料，改用驗證資料
-    ITEMS.length=0; Object.keys(itemByCode).forEach(k=>delete itemByCode[k]); DOCTORS=[]; SCHEDULE=[]; LINES=[]; REF_ORDERS=[]; COSTS=[]; ZERO_MAP=[];
+    ITEMS.length=0; Object.keys(itemByCode).forEach(k=>delete itemByCode[k]); DOCTORS=[]; SCHEDULE=[]; LINES=[]; REF_ORDERS=[]; COSTS=[]; ZERO_MAP=[]; GIFT_TABLE=[];
     state.zeroDecisions={}; state.corrections={}; state.approvals=[];
   }
   const R=d.rows; let n=0;
@@ -1821,8 +2373,10 @@ function applyImport(type){
   }
   if(type==='sched'){
     SCHEDULE = R.map((r,i)=>{ const doc=ensureDoctor(strOf(r['醫師'])); const date=dtOf(r['日期']).slice(0,10); const st=timeOf(r['開始']), en=timeOf(r['結束']); if(!doc||!date||!st||!en) return null; n++;
-      const code = toMin(st)<toMin('13:00')?'AM':toMin(st)<toMin('18:00')?'PM':'EV';
-      return {id:'SC'+i, doctor:doc, store:strOf(r['店別']), date, session:code, start:st, end:en, in:timeOf(r['上班打卡'])||null, out:timeOf(r['下班打卡'])||null, inclinic:['是','Y','y','1','true'].includes(strOf(r['看診中整外']))};
+      const store=strOf(r['店別'])||strOf(r['診所']); const slotCfg={sessionSlots:{default:SESSIONS.map(x=>({id:x.code,start:x.start,end:x.end})),byStore:{}}};
+      const code = strOf(r['診次']) ? strOf(r['診次']).replace(/診$/,'')+'診' : (DRB_ENGINE.util.slotOf(slotCfg, store, st) || SESSIONS[0].code);
+      const rm=strOf(r['備註']);
+      return {id:'SC'+i, doctor:doc, store, date, session:code, start:st, end:en, in:timeOf(r['上診時間']??r['上班打卡'])||null, out:timeOf(r['離診時間']??r['下班打卡'])||null, remark:rm, leave:rm.includes('請假'), inclinic:['是','Y','y','1','true'].includes(strOf(r['看診中整外']))};
     }).filter(Boolean);
   }
   if(type==='docs'){
@@ -1836,6 +2390,14 @@ function applyImport(type){
     });
   }
   if(type==='cost'){ COSTS = R.map(r=>{ const it=strOf(r['品項名稱']); if(!it) return null; n++; return {item:it,type:strOf(r['型態']).includes('%')?'pct':'amt',value:numOf(r['值']),ver:'匯入',from:'—'}; }).filter(Boolean); }
+  if(type==='rates'){ const seen={}; R.forEach(r=>{ const id=ensureDoctor(strOf(r['醫師'])); const cat=strOf(r['品項分類']); if(!id||!cat) return; const doc=docById(id); n++;
+      if(!seen[id]){ seen[id]=1; doc.rates=doc.rates.filter(x=>x.level==='推薦'); doc.assumed=false; } let p=numOf(r['抽成%']); if(p>0&&p<=1) p=r2(p*100);
+      doc.rates.push({level:'大類',key:cat,pct:p,from:dtOf(r['生效日']).slice(0,10)||'2000-01-01'}); }); }
+  if(type==='gift'){ GIFT_TABLE = R.map(r=>{ const nm=strOf(r['項目名稱']); if(!nm) return null; n++; const cat=strOf(r['對應財務分類']); return {item:ensureItem(nm,cat&&cat!=='不計'?cat:''),price:numOf(r['計算價格']),cat:cat||'',from:dtOf(r['生效日']).slice(0,10)||'2000-01-01',note:strOf(r['品項分類(行銷)'])}; }).filter(Boolean); }
+  if(type==='bref'){ const add=R.map((r,i)=>{ const doc=ensureDoctor(strOf(r['推薦醫師'])); if(!doc) return null; n++; const cat=strOf(r['分類']);
+      const item=ensureItem(strOf(r['套組'])||cat, cat); itemByCode[item].referral=true; itemByCode[item].maxType='ref'; itemByCode[item].refCat=cat;
+      return {id:'BR'+i, source:'美療推薦', order:'BR'+i, member:'—', cust:'—', referrer:doc, store:strOf(r['店名']), at:dtOf(r['日期']).slice(0,10), item, amount:numOf(r['售價'])}; }).filter(Boolean);
+    REF_ORDERS = REF_ORDERS.filter(o=>o.source!=='美療推薦').concat(add); }
   if(type==='zmap'){ ZERO_MAP = R.map(r=>{ const it=strOf(r['品項名稱']), rm=strOf(r['訂單備註包含']), fr=strOf(r['免單原因']); if(!it&&!rm&&!fr) return null; n++; return {item:it,remark:rm,free:fr,amount:numOf(r['對照金額']),note:strOf(r['說明'])}; }).filter(Boolean); }
   state.imported = Object.keys(state.imp).filter(k=>state.imp[k]?.applied||k===type).map(k=>IMPORT_DEFS[k].name).join('、');
   d.applied=true; d.count=n;
@@ -1845,7 +2407,8 @@ function applyImport(type){
 function restoreDemo(){
   confirmBox('還原示範資料','清除已匯入的驗證資料（只存在瀏覽器記憶體），回到原型示範資料。',()=>{
     const c=JSON.parse(JSON.stringify(DEMO)); ITEMS.length=0; c.ITEMS.forEach(i=>ITEMS.push(i)); Object.keys(itemByCode).forEach(k=>delete itemByCode[k]); ITEMS.forEach(i=>itemByCode[i.code]=i);
-    COSTS=c.COSTS; ZERO_MAP=c.ZERO_MAP; DOCTORS=c.DOCTORS; SCHEDULE=c.SCHEDULE; LINES=c.LINES; REF_ORDERS=c.REF_ORDERS;
+    COSTS=c.COSTS; ZERO_MAP=c.ZERO_MAP; GIFT_TABLE=c.GIFT_TABLE; DOCTORS=c.DOCTORS; SCHEDULE=c.SCHEDULE; LINES=c.LINES; REF_ORDERS=c.REF_ORDERS;
+    STORES.splice(0,STORES.length,...c.STORES); PERIOD='2026-11'; state.month='2026-11'; const ms=$('#monthSel'); if(ms) ms.value='2026-11';
     state.imp={}; state.imported=''; state.zeroDecisions={}; state.corrections={}; state.approvals=[];
     logAudit('還原示範資料','—'); render(); });
 }
@@ -1875,7 +2438,10 @@ const IMP_GO = {
   sched:{page:'daily',   label:'檢視班表節次', tip:'每日試算 › 每節結果',             go:()=>{ state.dailyTab='sess'; go('daily'); }},
   docs: {page:'doctors', label:'編輯醫師設定', tip:'醫師設定 › 表格編輯（基本設定；% 設定在同頁）', go:()=>{ go('doctors'); openGrid('docBase'); }},
   cost: {page:'master',  label:'編輯成本表',   tip:'主檔與對照表 › 成本表 › 表格編輯', go:()=>{ state.masterTab='costs'; go('master'); openGrid('costs'); }},
-  zmap: {page:'master',  label:'編輯 0 元對照', tip:'主檔與對照表 › 0 元對照 › 表格編輯', go:()=>{ state.masterTab='zeromap'; go('master'); openGrid('zeromap'); }},
+  zmap: {page:'master',  label:'編輯 0 元特例', tip:'主檔與對照表 › 0 元特例規則 › 表格編輯', go:()=>{ state.masterTab='zeromap'; go('master'); openGrid('zeromap'); }},
+  rates:{page:'doctors', label:'檢視醫師 %',   tip:'醫師設定 › % 設定', go:()=>{ go('doctors'); openGrid('docRates'); }},
+  gift: {page:'master',  label:'檢視價格表',   tip:'主檔與對照表 › 贈送療程價格表', go:()=>{ state.masterTab='gift'; go('master'); }},
+  bref: {page:'bonus',   label:'檢視推薦獎金', tip:'醫師獎金明細 › 美療／保養品推薦', go:()=>{ go('bonus'); }},
 };
 function impGo(k){ logAudit('匯入後前往設定',IMPORT_DEFS[k].name); IMP_GO[k].go(); }
 function renderImport(){
@@ -1890,13 +2456,74 @@ function renderImport(){
     <td>${(()=>{ const g=IMP_GO[k]; return can(g.page,'view')?`<button class="btn" onclick="impGo('${k}')" title="${g.tip}"><i data-lucide="square-pen" class="w-4 h-4"></i>${g.label}</button>`:'<span class="text-[12px] text-ink2">無此頁權限</span>'; })()}</td></tr>`; }).join('');
   const prevRows = Object.entries(state.imp).filter(([,d])=>d.rows&&!d.applied).map(([k,d])=>`<div class="font-semibold mt-3 mb-1">預覽：${IMPORT_DEFS[k].name}（前 5 列，機敏欄位遮罩）</div>${card(`<table class="tbl"><thead><tr>${d.head.filter(Boolean).slice(0,12).map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${d.rows.slice(0,5).map(r=>`<tr>${d.head.filter(Boolean).slice(0,12).map(h=>`<td>${/姓名|會員號/.test(h)?mask(strOf(r[h]),h.includes('會員')?'id':'name'):esc(r[h] instanceof Date?dtOf(r[h]):strOf(r[h]).slice(0,24))}</td>`).join('')}</tr>`).join('')}</tbody></table>`)}`).join('');
   return `<div class="rd mb-3"><b>暫時驗證用。</b>Excel 只在你的瀏覽器本機讀取，不會上傳，也不會存到電腦；重新整理或關閉分頁就會清除。有密碼的檔案請先另存無密碼副本（放本機，用完刪除）。建議順序：劃扣明細 → 推薦費 →（有的話）班表、醫師設定、成本表、0 元對照表。</div>
-  <div class="bar"><div class="font-semibold">資料來源</div><div class="flex gap-2">${sensBtn('import')}${can('import','dl')?`<button class="btn btn-p" onclick="exportResults()"><i data-lucide="download" class="w-4 h-4"></i>匯出計算結果（比對用）</button>`:''}${state.imported?`<button class="btn btn-d" onclick="restoreDemo()">還原示範資料</button>`:''}</div></div>
+  <div class="bar"><div class="font-semibold">資料來源</div><div class="flex gap-2">${sensBtn('import')}${can('import','dl')?`<button class="btn btn-p" onclick="exportResults()"><i data-lucide="download" class="w-4 h-4"></i>匯出計算結果（比對用）</button>`:''}${(can('import','edit')?`<button class="btn" onclick="loadMock()"><i data-lucide="flask-conical" class="w-4 h-4"></i>載入去識別模擬資料</button>`:'')+(state.imported?`<button class="btn btn-d" onclick="restoreDemo()">還原示範資料</button>`:'')}</div></div>
   ${card(`<table class="tbl"><thead><tr><th>資料類型</th><th>必要欄位</th><th>狀態</th><th>動作</th><th>匯入後設定／編輯</th></tr></thead><tbody>${rows}</tbody></table>`)}
   ${prevRows}
   <div class="font-semibold mt-4 mb-1">未匯入時使用的預設值〔預設〕</div>
   ${card(`<div class="p-3 space-y-2"><div class="flex flex-wrap gap-3 items-center">${Object.entries(DEFAULT_RATES).map(([k,v])=>`<label class="flex items-center gap-1">${k}<input class="f w-14 num" value="${v}" onchange="DEFAULT_RATES['${k}']=Number(this.value)">%</label>`).join('')}</div>
   <div class="flex gap-3 items-center"><label>預設節金 <input class="f w-20 num" value="${DEFAULT_FEE}" onchange="DEFAULT_FEE=Number(this.value)"></label><label>推薦 % <input class="f w-14 num" value="${DEFAULT_REF}" onchange="DEFAULT_REF=Number(this.value)"></label></div>
   <div class="text-[12px] text-ink2">預設值只套用在「匯入後新出現、且沒有醫師設定」的醫師；品項依領健品項分類套預設規則：電音波＝不取其高、藥品與美白點滴＝僅推薦、再生醫學／美白點滴／藥品／美容療程＝不需醫師執行、手術＝排除（可在「主檔與對照表」逐項調整）。沒有班表時，所有劃扣視為「無排班」只計操作費，節金與取其高無法驗證。</div></div>`)}`;
+}
+
+/* 計算參數（v0.4）：原型即時套用；正式版送簽 */
+function setParam(path,val){
+  if(!can('params','edit')) return;
+  if(val==='null') val=null; else if(typeof val==='string'&&/^\d+$/.test(val)&&['sessionDecimals'].includes(path)) val=Number(val);
+  if(typeof val==='number'&&isNaN(val)){ toast('請輸入數字'); render(); return; }
+  const ks=path.split('.'); let o=CFG; ks.slice(0,-1).forEach(k=>o=o[k]); const last=ks[ks.length-1]; const old=o[last];
+  if(typeof val==='number') val=Math.round(val*1e6)/1e6;
+  o[last]=val; logAudit('修改計算參數',path,`${old} → ${val}`); render(); toast('已套用並重算');
+}
+function setSlot(i,field,val){
+  if(!can('params','edit')) return;
+  if(!/^\d{1,2}:\d{2}$/.test(val)){ toast('時間格式 HH:MM'); render(); return; }
+  const old=SESSIONS[i][field]; SESSIONS[i][field]=val.padStart(5,'0'); logAudit('修改診次時間',SESSIONS[i].name,`${field}：${old} → ${val}`); render(); toast('已套用並重算');
+}
+function resetParams(){ confirmBox('恢復預設值','計算參數回到 v0.4 預設（★ 項目為暫定值）。',()=>{ CFG=JSON.parse(JSON.stringify(CFG_DEFAULT)); SESSIONS.splice(0,SESSIONS.length,...JSON.parse(JSON.stringify(SESSIONS_DEFAULT))); logAudit('恢復計算參數預設','—'); render(); toast('已恢復並重算'); }); }
+
+/* 去識別模擬資料（2026-10，對應 mock/ 資料夾與預期結果 06～08）：全部為虛構代號與金額，只存在瀏覽器記憶體 */
+function mockData(){
+  const st=['店甲','店乙'];
+  const mk=(code,name,l1,maxType,extra={})=>({code,name,alias:[],l1,l2:'',brand:'',maxType,needsDoctor:maxType!=='ref',referral:maxType==='ref',...extra});
+  const items=[mk('M01','肉毒(模擬)','微整形','max'),mk('M02','玻尿酸(模擬)','微整形','max'),mk('M03','皮秒(模擬)','雷射','max'),
+    mk('M04','電波(模擬)','電音波','nomax'),mk('M05','瘦瘦筆(模擬)','瘦瘦筆-推','nomax'),mk('M06','音波(模擬)','電音波','nomax'),
+    mk('M07','電波 300發(模擬)','電音波','nomax'),mk('M08','音波 100發(模擬)','電音波','nomax'),mk('M09','保養品(模擬)','實體商品','ref',{refCat:'實體商品'}),
+    mk('M11','生長因子(模擬)','PLT','ref',{refCat:'PLT'}),mk('M12','面膜(模擬)','實體商品','ref',{refCat:'實體商品'}),mk('M13','美容療程(模擬)','療程','ref',{refCat:'療程'}),mk('M14','凍晶(模擬)','SCE-USC','ref',{refCat:'SCE-USC'})];
+  const R=(from,o)=>Object.entries(o).map(([k,v])=>({level:'大類',key:k,pct:v,from}));
+  const docs=[
+    {id:'MA',name:'醫師A',status:'在職',contracts:[{from:'2026-04-01',type:'new'}],fee:6000,confirmed:true,
+     rates:R('2026-04-01',{微整形:22,雷射:22,電音波:22,'4D':15,增肌減脂:5,G28:5,隔空:5,冷凍:5,'瘦瘦筆-推':10,'各式點滴-推':8}),versions:[{v:'v1',from:'2026-04-01',by:'模擬',approver:'—',note:'新制'}]},
+    {id:'MC',name:'醫師C',status:'在職',contracts:[{from:'2025-01-01',type:'old'}],fee:6000,declaredFee:3000,confirmed:true,
+     rates:R('2025-01-01',{微整形:15,雷射:18,電音波:20,'4D':20,手術:20,增肌減脂:5,G28:5,'瘦瘦筆-推':10}),versions:[{v:'v1',from:'2025-01-01',by:'模擬',approver:'—',note:'舊制'}]}];
+  const S=(id,doctor,store,date,session,start,end,inn,out,remark,leave)=>({id,doctor,store,date,session,start,end,in:inn,out,remark:remark||'',leave:!!leave});
+  const sched=[S('MS1','MA',st[0],'2026-10-01','午1診','12:00','15:00','12:00','15:00'),S('MS2','MA',st[0],'2026-10-02','午2診','15:00','18:00','15:00','18:00'),
+    S('MS3','MA',st[0],'2026-10-02','晚診','18:00','21:00','18:00','21:00'),S('MS4','MA',st[0],'2026-10-03','早診','10:00','12:00','10:36','12:00','遲到，以實際上診時間計'),
+    S('MS5','MA',st[0],'2026-10-04','午1診','12:00','15:00','12:00','15:00','13:00-13:30 電音波 扣0.5H'),S('MS6','MA',st[0],'2026-10-05','午2診','15:00','18:00','15:00','18:00'),
+    S('MS7','MA',st[0],'2026-10-06','午1診','12:00','15:00',null,null,'請假',true),
+    S('MS9','MC',st[1],'2026-10-01','午1診','12:00','15:00','12:00','15:00'),S('MS10','MC',st[1],'2026-10-02','午2診','15:00','18:00','15:00','18:00')];
+  const L=(n,doctor,store,date,time,item,cash,cost,remark,note)=>({id:'M'+n,order:'O'+n,member:'P'+n,cust:'顧客'+n,doctor,store,at:date+(time?' '+time:''),item,qty:1,cash,stored:0,bonus:0,cost,remark:remark||'',free:'',note:note||''});
+  const lines=[L('001','MA',st[0],'2026-10-01','13:10','M01',10000,2000),L('002','MA',st[0],'2026-10-02','15:20','M02',30000,6000),
+    L('003','MA',st[0],'2026-10-02','16:40','M03',12000,0),L('004','MA',st[0],'2026-10-02','19:10','M04',50000,15000,'','成本30%'),
+    L('005','MA',st[0],'2026-10-02','','M05',8000,0,'','推薦，人工補列無時間'),L('006','MA',st[0],'2026-10-03','11:00','M01',5000,1000),
+    L('007','MA',st[0],'2026-10-04','13:00','M06',20000,6000,'','成本30%'),L('008','MA',st[0],'2026-10-05','15:30','M01',0,0,'見證代言'),
+    L('009','MA',st[0],'2026-10-05','16:00','M03',2200,0,'','現行優惠贈送，已帶入贈送價格表'),L('010','MA',st[0],'2026-10-05','09:40','M01',8000,1600,'','執行時間早於10:00'),
+    L('011','MC',st[1],'2026-10-01','13:00','M02',40000,8000),L('012','MC',st[1],'2026-10-02','16:00','M02',60000,12000)];
+  const F=(n,date,item,amount)=>({id:'MR'+n,source:'美療推薦',order:'MR'+n,member:'—',cust:'—',referrer:'MA',store:st[0],at:date,item,amount});
+  const refs=[F(1,'2026-03-15','M11',20000),F(2,'2026-03-20','M12',3000),F(3,'2026-10-10','M12',3000),F(4,'2026-10-12','M13',5000),F(5,'2026-10-15','M14',9999)];
+  const gift=[{item:'M03',price:2200,cat:'雷射',from:'2026-01-01',note:'皮秒'},{item:'M07',price:9000,cat:'電音波',from:'2026-01-01',note:'電波 300 發'},
+    {item:'M08',price:6000,cat:'電音波',from:'2026-01-01',note:'音波 100 發'},{item:'M01',price:3500,cat:'微整形',from:'2026-01-01',note:'肉毒 50U'},{item:'M09',price:800,cat:'不計',from:'2026-01-01',note:'保養品'}];
+  return {st,items,docs,sched,lines,refs,gift};
+}
+function loadMock(){
+  confirmBox('載入去識別模擬資料','以 2026-10 的虛構代號資料（醫師A／醫師C、店甲／店乙）取代目前資料，用來對照預期結果：店甲（醫師A）本月總計 45,480、二代健保 960；醫師C 舊制 10 日 12,000、20 日 1,200。資料只在瀏覽器記憶體。',()=>{
+    const m=mockData();
+    ITEMS.length=0; Object.keys(itemByCode).forEach(k=>delete itemByCode[k]); m.items.forEach(i=>{ ITEMS.push(i); itemByCode[i.code]=i; });
+    DOCTORS=m.docs; SCHEDULE=m.sched; LINES=m.lines; REF_ORDERS=m.refs; COSTS=[]; ZERO_MAP=[]; GIFT_TABLE=m.gift;
+    m.st.forEach(s=>{ if(!STORES.includes(s)) STORES.push(s); });
+    PERIOD='2026-10'; state.month='2026-10'; const ms=$('#monthSel'); if(ms) ms.value='2026-10';
+    state.imp={}; state.imported='去識別模擬資料（2026-10）'; state.zeroDecisions={}; state.corrections={}; state.approvals=[];
+    logAudit('載入去識別模擬資料','2026-10'); render(); toast('已載入模擬資料並重算');
+  });
 }
 
 /* 啟動 */
